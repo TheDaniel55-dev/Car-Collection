@@ -2,7 +2,9 @@
 import { esc } from '../shared/text.js';
 import { PALETTE, FAMILIES } from '../shared/colors.js';
 import { t } from './i18n.js';
-import { rarityBreakdown, TIER_COLORS } from './rarity.js';
+import { rarityBreakdown, TIER_COLORS, NO_SCORE } from './rarity.js';
+import { isRubber } from '../shared/classify.js';
+import { themeOf } from '../shared/theme.js';
 
 export const cname = (cf) => (cf ? t(`col.${cf}`) : '—');
 
@@ -18,9 +20,21 @@ export function thumb(o) {
   return `<span class="thumb">${dot(o.snap.cf, 'lg')}</span>`;
 }
 
-export function pill(snap) {
-  const r = rarityBreakdown(snap);
-  return `<span class="chip pill" style="background:${TIER_COLORS[r.tier]}">${r.score} · ${esc(t('tier.' + r.tier))}</span>`;
+/** `val` replaces the number, e.g. a range. */
+export function scorePill(r, val = r.score) {
+  return r.none ? `<span class="chip pill" style="background:${NO_SCORE}">${esc(t('rarity.none'))}</span>` : `<span class="chip pill" style="background:${TIER_COLORS[r.tier]}">${val} · ${esc(t('tier.' + r.tier))}</span>`;
+}
+export const pill = (snap) => scorePill(rarityBreakdown(snap));
+
+export const TYPES = ['m', 'mp', 'ex', 'p', 'th', 'sth', 'cv', 'rlc', 'er'];
+export const typeOptions = (sel) => TYPES.map((k) => `<option value="${k}" ${sel === k ? 'selected' : ''}>${esc(t('type.' + k))}</option>`).join('');
+
+const ICON = { film: '🎬', game: '🎮', race: '🏁' };
+/** How it is built and what it is about: rubber tyres (known from the wheels), metal base (marked by the user), film / game / racing. */
+export function traits(s, bm = '') {
+  const th = themeOf(s.ser);
+  return [bm ? `<span class="chip ${bm === 'metal' ? 'ok' : ''}">${esc(t('bm.' + bm))}</span>` : '', isRubber(s.wh) ? `<span class="chip ok">${esc(t('tr.rubber'))}</span>` : '',
+    th ? `<span class="chip">${ICON[th.kind]} ${esc(th.name || t('th.kind.' + th.kind))}</span>` : ''].filter(Boolean).join('');
 }
 
 export function palettePicker(sel, act, label, named = false) {

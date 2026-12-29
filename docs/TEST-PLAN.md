@@ -42,6 +42,14 @@ Automat (rulează în `npm test` și `npm run smoke`): chei de traducere EN/RO, 
 5. Verifică → un cod → o versiune → „Ceva e greșit? Corectează”. Schimbă seria. ✔ apare „corectat de tine” și rămâne după repornire. „Revino la original” o scoate.
 6. Rămâi pe Verifică imediat după pornire. ✔ rezumatul nu apare peste verificare, ci abia pe ecranul Mașini.
 
+## 3d. Poza bazei, versiuni și raritate (faza 4)
+1. Verifică → „Scanează baza” cu telefonul drept deasupra, lumină din lateral, baza cât tot ecranul. ✔ mașina corectă sau întrebarea „Care mașină este?”, în cel mult 20 de secunde. Notează modelele la care greșește.
+2. Fă a doua poză cât timp o citește pe prima. ✔ rămâne doar rezultatul ultimei.
+3. Scrie un cod de sub mașină (ex. DJF51) și lotul ei. ✔ versiunea din anul potrivit apare prima, cu „probabil”; celelalte rămân în listă.
+4. Deschide o mașină salvată greșit → „Schimbă versiunea”. ✔ culoarea, seria și anul se schimbă; cantitatea, lotul, nota și poza rămân.
+5. Editează → Materialul bazei → „Bază metalică”. ✔ apare eticheta și filtrul „Bază metalică” pe ecranul Mașini.
+6. Statistici și sortarea după raritate se deschid imediat. „Cum se calculează raritatea?” arată punctele și certitudinea.
+
 ## 4. Profile și PIN
 1. Profil nou → colecție separată. Comută între profile. ✔ nu se amestecă.
 2. Setează PIN, închide aplicația. ✔ cere PIN la deschidere.

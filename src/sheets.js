@@ -5,27 +5,26 @@ import { PALETTE, FAMILIES, colorFamily } from '../shared/colors.js';
 import { classifyType } from '../shared/classify.js';
 import { t, tl, setLang, fmtDate } from './i18n.js';
 import { cat, syncCatalogue } from './catalogue.js';
-import { own, searchCastings, matchOcr, ocrGuess, parseOcrText, castingByKey, variantsOf, ownedOf, verdict, sharedCode, castingsForCode, modelKey } from './search.js';
+import { own, searchCastings, matchOcr, ocrGuess, baseClues, castingByKey, variantsOf, ownedOf, verdict, sharedCode, castingsForCode, modelKey } from './search.js';
 import { S, opt, addOwned, saveOwned, removeOwned, makeSnap, saveProfile, switchProfile, createProfile, deleteProfile } from './store.js';
 import { versionsHTML, nearHTML } from './versions.js';
 import { progress } from './series.js';
-import { srcOf } from './refresh.js';
-import { rarityBreakdown, BASE_POINTS, TIER_COLORS, TIERS } from './rarity.js';
+import { srcOf, changeVersion } from './refresh.js';
+import { rarityBreakdown, BASE_POINTS, TIERS } from './rarity.js';
 import { addMissing } from './missing.js';
-import { readPhoto } from './photo.js';
+import { readPhoto, readScan } from './photo.js';
 import { recognize } from './ocr.js';
 import { openSheet, setSheet, closeSheet, closeAllSheets, toast, confetti, flip, $, $$, buzz } from './ui.js';
 import { acts, ins, chs, hooks } from './registry.js';
-import { dot, thumb, pill, palettePicker, field, cname, typeLabel } from './common.js';
+import { dot, thumb, pill, scorePill, traits, typeOptions, palettePicker, field, cname, typeLabel } from './common.js';
 
 let A = null; // add/edit flow state
 
-const tierName = (n) => t('tier.' + n);
 const years = (c) => (c.y1 ? (c.y0 === c.y1 ? `${c.y0}` : `${c.y0}–${c.y1}`) : '');
 
 /* =============================== ADD FLOW =============================== */
 export function openAdd(pre = {}) {
-  A = { sep: false, step: 'search', q: pre.q || '', key: pre.key || null, cf: pre.cf || '', ser: pre.ser || '', photo: '', draft: null, edit: null, ocr: '', prod: pre.prod || '' };
+  A = { sep: false, step: 'search', q: pre.q || '', key: pre.key || null, cf: pre.cf || '', ser: pre.ser || '', photo: '', draft: null, edit: null, ocr: '', prod: pre.prod || '', made: pre.made || '' };
   openSheet(searchHTML(), { onClose: () => { A = null; } });
   const chosen = pre.vid && cat.byId.get(pre.vid);
   if (chosen) { A.casting = castingByKey(chosen.k); openVariant(chosen); } else if (pre.key) pickCasting(pre.key);
@@ -84,18 +83,18 @@ chs['add-ocr'] = async (el) => {
   const f = el.files[0]; if (!f || !A) return;
   toast(t('ocr.loading'), 60000);
   try {
-    const r = await readPhoto(f, 'high');
-    const text = await recognize(r.canvas, (m) => { if (m.status === 'recognizing text') toast(t('ocr.reading', { p: Math.round((m.progress || 0) * 100) }), 8000); });
+    const text = await recognize(await readScan(f), (p) => toast(t('ocr.reading', { p: Math.round(p * 100) }), 20000));
+    if (!A) return; // the sheet was closed while reading
     toast(t('ocr.done'));
-    A.ocr = text; A.guess = ocrGuess(text); A.prod = parseOcrText(text).batch || A.prod;
-    const hits = matchOcr(text);
+    A.ocr = text; A.guess = ocrGuess(text); { const c = baseClues(text); A.prod = c.batch || A.prod; A.made = c.made; }
+    const hits = matchOcr(text).filter((h) => h.score >= 38);
     const box = $('#add-res');
     if (!hits.length) {
       const g = A.guess; const got = [g.code && `${t('f.toy')}: ${g.code}`, g.names[0] && `${t('f.name')}: ${g.names[0]}`].filter(Boolean).join(' · ');
       box.innerHTML = `<p class="mu">${esc(t('ocr.nomatch'))}</p>${got ? `<div class="card nf"><b>${esc(t('add.ocrGot'))}</b><p class="mu">${esc(got)}</p><button type="button" class="btn primary" data-act="add-manual">${esc(t('add.ocrBtn'))}</button></div>` : ''}<pre class="ocr">${esc(text.trim().slice(0, 300))}</pre>`; return;
     }
     box.innerHTML = `<p class="mu">${esc(t(hits[0].sure ? 'ocr.found' : 'ocr.which'))}</p>` + hits.map((c) => `<button type="button" class="card row it" data-act="add-pick" data-key="${esc(c.key)}"><span class="g"><b>${esc(c.name)}</b><span class="mu">${esc([c.brand, years(c)].filter(Boolean).join(' · '))}</span></span><span class="chip">${c.sure ? '✓' : '~'}</span></button>`).join('');
-  } catch { toast(t('ocr.unavailable'), 4000); }
+  } catch (e) { if (e?.message !== 'stale') toast(t('ocr.unavailable'), 4000); }
 };
 
 acts['add-pick'] = (el) => pickCasting(el.dataset.key);
@@ -110,10 +109,12 @@ function pickCasting(key) {
     const o = ownedOf(key)[0];
     return startForm({ name: c.name, base: o?.snap.base || '', toy: o?.snap.toy || '', made: o?.snap.made || '', cy: o?.snap.cy || 0, cf: A.cf }, { manual: true });
   }
-  // Nothing to choose between: go straight to the form. A card code that matches exactly one
-  // release also goes straight through - that code names one car, so asking would be pointless.
+  // Nothing to choose between: go straight to the form. So does a card code that can only be one release.
   const exact = exactToyMatches(vs);
-  const only = vs.length === 1 ? vs[0] : (exact.length === 1 && vs.length > 1 && !sharesTypedBase(vs) ? exact[0] : null);
+  // Not when the car was sold again since: the code of the first release is then also stamped under every later one
+  // (GRX89 is the red BMW M3 GT2 of 2021, and also the base of the orange one of 2024), so only he can tell which it is.
+  const again = exact.length === 1 && vs.some((v) => v.id !== exact[0].id && (!v.y || v.y >= exact[0].y));
+  const only = vs.length === 1 ? vs[0] : (exact.length === 1 && !again && !sharesTypedBase(vs) ? exact[0] : null);
   if (only) return openVariant(only);
   A.step = 'variants';
   setSheet(variantsHTML());
@@ -134,8 +135,8 @@ function variantsHTML() {
   const c = A.casting;
   const vs = variantsOf(A.key);
   return `<button type="button" class="link" data-act="add-back">‹ ${esc(t('back'))}</button>
-  <p class="stepl">${esc(t('add.s2'))}</p><h2>${esc(c.name)}</h2><p class="mu">${esc(sharesTypedBase(vs) ? t('add.whyPick', { c: codeKey(A.q), n: vs.length }) : t('add.pickVariant', { n: vs.length }))}</p>
-  ${versionsHTML({ key: A.key, cf: A.cf, q: A.q, act: 'add-variant', famAct: 'add-vcf' })}
+  <p class="stepl">${esc(t('add.s2'))}</p><h2>${esc(c.name)}</h2><p class="mu">${esc(sharesTypedBase(vs) ? t('add.whyPick', { c: codeKey(A.q), n: vs.length }) : exactToyMatches(vs).length ? t('add.cardOrBase', { c: codeKey(A.q) }) : t('add.pickVariant', { n: vs.length }))}</p>
+  ${versionsHTML({ key: A.key, cf: A.cf, q: A.q, act: 'add-variant', famAct: 'add-vcf', prod: A.prod, made: A.made })}
   <button type="button" class="btn s" data-act="add-notlisted">${esc(t('add.notListed'))}</button>`;
 }
 acts['add-back'] = () => { A.step = 'search'; setSheet(searchHTML()); };
@@ -194,9 +195,11 @@ function formHTML() {
        ${!d.base ? field('f-base', t('f.baseLearn'), '', 'class="mono" autocapitalize="characters"') : ''}`
     : `<div class="grid2">${field('f-ser', t('f.series'), d.ser, 'data-in="f-dup"')}${field('f-y', t('f.year'), d.y || '', 'inputmode="numeric"')}</div>
        <div class="grid2">${field('f-cy', t('f.castYear'), d.cy || '', 'inputmode="numeric"')}${field('f-made', t('f.made'), d.made, 'list="countries"')}</div>
-       <label class="field"><span>${esc(t('type'))}</span><select id="f-ty"><option value="">${esc(t('f.typeAuto'))}</option>${['m', 'ex', 'p', 'th', 'sth', 'cv', 'rlc', 'er'].map((k) => `<option value="${k}" ${d.ty === k ? 'selected' : ''}>${esc(t('type.' + k))}</option>`).join('')}</select></label>
+       <label class="field"><span>${esc(t('type'))}</span><select id="f-ty"><option value="">${esc(t('f.typeAuto'))}</option>${typeOptions(d.ty)}</select></label>
        <datalist id="countries"><option>Malaysia</option><option>Thailand</option><option>China</option><option>Indonesia</option><option>Vietnam</option></datalist>`;
   const more = `<details class="more" ${rec || locked ? 'open' : ''}><summary>${esc(t('add.moreSum'))}</summary><div class="stack">${moreCar}
+    <label class="field"><span>${esc(t('bm.label'))}</span><select id="f-bm">${['', 'metal', 'plastic'].map((k) => `<option value="${k}" ${(rec?.bm || '') === k ? 'selected' : ''}>${esc(t('bm.' + (k || 'unknown')))}</option>`).join('')}</select></label>
+    <p class="mu small">${esc(t('bm.help'))}</p>
     ${opt('prod') ? field('f-prod', t('f.prod'), rec ? rec.prod || '' : A.prod || '', 'class="mono" autocapitalize="characters" placeholder="U48N"') : ''}
     ${field('f-loc', t('f.loc'), rec?.loc || '', '')}${field('f-note', t('f.note'), rec?.note || '', '')}</div></details>`;
   return `${A.edit ? '' : `<button type="button" class="link" data-act="add-back2">‹ ${esc(t('back'))}</button>`}
@@ -217,7 +220,7 @@ function readForm() {
     if (!d.base) d.base = g('f-base');
     d.col = g('f-colname'); if (!d.cf && d.col) d.cf = colorFamily(d.col);
   }
-  return { prod: g('f-prod'), qty: Math.max(1, Number(g('f-qty')) || 1), st: $('#f-st')?.value || 'loose', loc: g('f-loc'), note: g('f-note') };
+  return { prod: g('f-prod'), qty: Math.max(1, Number(g('f-qty')) || 1), st: $('#f-st')?.value || 'loose', loc: g('f-loc'), note: g('f-note'), bm: $('#f-bm')?.value || '' };
 }
 
 /** While typing a hand-made car's name, offer matching models from the catalogue so it joins the same model (duplicates, rarity). */
@@ -281,11 +284,11 @@ acts['f-save'] = async () => {
   const before = completedSet();
   const snap = makeSnap({ ...d, ty: d.ty || classifyType(d.ser) });
   if (A.edit) {
-    const rec = A.edit; rec.snap = { ...rec.snap, ...snap }; rec.qty = x.qty; rec.prod = codeKey(x.prod); rec.st = x.st; rec.loc = x.loc; rec.note = x.note;
+    const rec = A.edit; rec.snap = { ...rec.snap, ...snap }; rec.qty = x.qty; rec.prod = codeKey(x.prod); rec.st = x.st; rec.loc = x.loc; rec.note = x.note; rec.bm = x.bm;
     if (A.photo) rec.photo = A.photo;
     await saveOwned(rec); closeSheet(); hooks.refresh(); toast(t('saved')); return;
   }
-  const { merged } = await addOwned({ vid: A.vid, snap, qty: x.qty, prod: x.prod, loc: x.loc, st: x.st, note: x.note, photo: A.photo, separate: !!A.sep, src: A.vid && cat.byId.has(A.vid) ? srcOf(cat.byId.get(A.vid)) : null });
+  const { merged } = await addOwned({ vid: A.vid, snap, qty: x.qty, prod: x.prod, loc: x.loc, st: x.st, note: x.note, photo: A.photo, bm: x.bm, separate: !!A.sep, src: A.vid && cat.byId.has(A.vid) ? srcOf(cat.byId.get(A.vid)) : null });
   const wl = S.profile.wish || [];
   const wl2 = wl.filter((x) => !(x.key === snap.key && (!x.cf || x.cf === snap.cf)));
   if (wl2.length !== wl.length) { S.profile.wish = wl2; await saveProfile(); }
@@ -306,7 +309,7 @@ function carHTML(o) {
   const mine = ownedOf(model).filter((x) => x.id !== o.id);
   return `<div class="hero" id="hero">${o.photo ? `<img src="${o.photo}" alt="" class="heroimg">` : dot(s.cf, 'xl')}</div>
   <h2>${esc(s.name)}</h2>
-  <div class="row wrap">${s.base ? `<span class="chip mono">${esc(s.base)}</span>` : ''}${dot(s.cf)}<span class="mu">${esc(s.col || cname(s.cf))}</span>${pill(s)}</div>
+  <div class="row wrap">${s.base ? `<span class="chip mono">${esc(s.base)}</span>` : ''}${dot(s.cf)}<span class="mu">${esc(s.col || cname(s.cf))}</span>${pill(s)}${traits(s, o.bm)}</div>
   <dl class="kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
   <div class="card row"><b class="g">${esc(t('f.qty'))}</b><button type="button" class="pl" data-act="car-qty" data-id="${o.id}" data-d="-1" aria-label="−">−</button><b class="big">${o.qty}</b><button type="button" class="pl" data-act="car-qty" data-id="${o.id}" data-d="1" aria-label="+">+</button></div>
   ${o.qty > 1 ? `<p class="warn">⚠ ${esc(t('car.dupWarn'))}</p>` : ''}
@@ -315,7 +318,7 @@ function carHTML(o) {
   ${o.note ? `<p class="mu">${esc(o.note)}</p>` : ''}
   ${sibs.length ? `<p class="mu">${esc(t('car.variants', { n: sibs.length, m: new Set(ownedOf(model).map((x) => x.vid).filter(Boolean)).size }))}</p><div class="sw">${sibs.slice(0, 60).map((v) => `<span class="dot lg" title="${esc(v.col)}" style="background:${PALETTE[v.cf] || 'transparent'};opacity:${own.byVid.has(v.id) ? 1 : 0.25}"></span>`).join('')}</div>` : ''}
   ${mine.length ? `<p class="mu">${esc(t('car.otherOwned'))}: ${mine.map((x) => esc(x.snap.col || cname(x.snap.cf))).join(', ')}</p>` : ''}
-  <div class="row wrap"><button type="button" class="btn s" data-act="rarity-how" data-id="${o.id}">${esc(t('rarity.how'))}</button><button type="button" class="btn s" data-act="car-edit" data-id="${o.id}">${esc(t('edit'))}</button></div>
+  <div class="row wrap"><button type="button" class="btn s" data-act="rarity-how" data-id="${o.id}">${esc(t('rarity.how'))}</button>${sibs.length > 1 || (sibs.length && !o.vid) ? `<button type="button" class="btn s" data-act="car-ver" data-id="${o.id}">${esc(t('car.ver'))}</button>` : ''}<button type="button" class="btn s" data-act="car-edit" data-id="${o.id}">${esc(t('edit'))}</button></div>
   <button type="button" class="btn danger" data-act="car-del" data-id="${o.id}">${esc(t('car.remove'))}</button>`;
 }
 
@@ -333,6 +336,15 @@ acts['car-edit'] = (el) => {
   A = { step: 'form', q: '', key: o.snap.key, cf: '', ser: '', photo: '', draft: { ...o.snap }, edit: o, vid: o.vid, manual: true, ocr: '' };
   openSheet(formHTML(), { onClose: () => { A = null; } });
 };
+/* Saved as the wrong version (the code under the car is shared by all of them): pick the right one, keep everything else. */
+let cv = null;
+const verHTML = () => { const o = own.list.find((x) => x.id === cv.id); return `<h2>${esc(t('car.ver'))}</h2><p class="mu">${esc(t('car.verHelp'))}</p>${versionsHTML({ key: modelKey(o), cf: cv.cf, vid: o.vid, act: 'car-ver-set', famAct: 'car-ver-cf', prod: o.prod })}`; };
+acts['car-ver'] = (el) => { cv = { id: el.dataset.id, cf: '' }; openSheet(verHTML()); };
+acts['car-ver-cf'] = (el) => { cv.cf = cv.cf === el.dataset.v ? '' : el.dataset.v; setSheet(verHTML()); };
+acts['car-ver-set'] = async (el) => {
+  const o = own.list.find((x) => x.id === cv.id); const v = cat.byId.get(el.dataset.id); if (!o || !v) return;
+  await changeVersion(o, v); closeSheet(); rerenderCar(o); toast(t('saved'));
+};
 let delArm = 0;
 acts['car-del'] = async (el) => {
   if (Date.now() - delArm > 4000) { delArm = Date.now(); el.textContent = t('confirmTap'); return; }
@@ -344,9 +356,9 @@ acts['rarity-how'] = (el) => {
   const o = el?.dataset?.id && own.list.find((x) => x.id === el.dataset.id);
   const r = o ? rarityBreakdown(o.snap) : null;
   openSheet(`<h2>${esc(t('rarity.how'))}</h2><p>${esc(t('rarity.estimate'))}</p>
-  ${r ? `<div class="card"><div class="row"><b class="g">${esc(o.snap.name)}</b><span class="chip pill" style="background:${TIER_COLORS[r.tier]}">${r.score} · ${esc(tierName(r.tier))}</span></div>
-  <dl class="kv">${r.parts.filter((p) => p.pts).map((p) => `<dt>${esc(t('rarity.p.' + p.id))}</dt><dd>+${p.pts}</dd>`).join('')}</dl></div>` : ''}
-  <p class="mu">${esc(t('rarity.formula', { m: BASE_POINTS.m, p: BASE_POINTS.p, th: BASE_POINTS.th, sth: BASE_POINTS.sth }))}</p>
+  ${r ? `<div class="card"><div class="row"><b class="g">${esc(o.snap.name)}</b>${scorePill(r)}</div>
+  <dl class="kv">${r.parts.filter((p) => p.pts).map((p) => `<dt>${esc(t('rarity.p.' + p.id))}</dt><dd>+${p.pts}</dd>`).join('')}</dl><p class="small">${esc(t(r.none ? 'rarity.noneWhy' : 'rarity.conf.' + r.conf))}</p></div>` : ''}
+  <p class="mu">${esc(t('rarity.formula', BASE_POINTS))}</p>
   <p class="mu">${esc(t('rarity.tiers', { a: TIERS[0], b: TIERS[1], c: TIERS[2], d: TIERS[3] }))}</p>
   <button type="button" class="btn s" data-act="sheet-close">${esc(t('close'))}</button>`);
 };

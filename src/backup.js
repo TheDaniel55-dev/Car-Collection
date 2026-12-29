@@ -22,9 +22,9 @@ export function buildBackup() {
 export async function exportEncrypted(password) { return encryptJSON(buildBackup(), password); }
 
 export function toCSV() {
-  const head = ['name', 'base_code', 'card_code', 'colour', 'series', 'year', 'casting_year', 'qty', 'status', 'production_code', 'location', 'note', 'rarity_estimate'];
+  const head = ['name', 'base_code', 'card_code', 'colour', 'series', 'year', 'casting_year', 'qty', 'status', 'production_code', 'location', 'note', 'rarity_estimate', 'base_material'];
   const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const rows = own.list.map((o) => [o.snap.name, o.snap.base, o.snap.toy, o.snap.col, o.snap.ser, o.snap.y || '', o.snap.cy || '', o.qty, o.st, o.prod, o.loc, o.note, rarity(o.snap)].map(q).join(','));
+  const rows = own.list.map((o) => [o.snap.name, o.snap.base, o.snap.toy, o.snap.col, o.snap.ser, o.snap.y || '', o.snap.cy || '', o.qty, o.st, o.prod, o.loc, o.note, rarity(o.snap) || '', o.bm || ''].map(q).join(','));
   return '﻿' + [head.join(','), ...rows].join('\n');
 }
 

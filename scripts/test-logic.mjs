@@ -29,7 +29,24 @@ await ok('classifyType', () => { assert.equal(classifyType('Super Treasure Hunt'
 
 console.log('rarity');
 await ok('tiers monotonic', () => { const s = ['m', 'p', 'th', 'sth'].map((ty) => rarityBreakdown({ ty, y: 2024, key: 'x', cf: 'red' }).score); for (let i = 1; i < s.length; i++) assert.ok(s[i] > s[i - 1], s.join()); });
-await ok('score within 1..100', () => { for (const ty of ['m', 'ex', 'p', 'th', 'cv', 'rlc', 'sth', 'er']) { const r = rarityBreakdown({ ty, y: 1969, key: 'z', cf: 'red', ser: 'x' }); assert.ok(r.score >= 1 && r.score <= 100, ty + r.score); assert.ok(tierOf(r.score) >= 0 && tierOf(r.score) <= 4); } });
+await ok('score within 1..100', () => { for (const ty of ['m', 'mp', 'ex', 'p', 'th', 'cv', 'rlc', 'sth']) { const r = rarityBreakdown({ ty, y: 1969, key: 'z', cf: 'red', ser: 'x' }); assert.ok(r.score >= 1 && r.score <= 100, ty + r.score); assert.ok(tierOf(r.score) >= 0 && tierOf(r.score) <= 4); } });
+
+await ok('score = line + age; age starts after two years, an error has no score, a missing year is said', () => {
+  const sc = (o) => rarityBreakdown(o, 2026).score;
+  assert.equal(sc({ ty: 'm', y: 2026 }), 8); assert.equal(sc({ ty: 'm', y: 2024 }), 8); assert.equal(sc({ ty: 'm', y: 1968 }), 42); assert.equal(sc({ ty: 'sth', y: 2024 }), 80); assert.equal(sc({ ty: 'th', y: 2024 }), 46); assert.equal(sc({ ty: 'th', y: 2000 }), 46 + 12 + 14);
+  for (let y = 2026; y > 1968; y--) assert.ok(sc({ ty: 'm', y: y - 1 }) >= sc({ ty: 'm', y }), 'older is never less rare ' + y);
+  assert.equal(rarityBreakdown({ ty: 'er', y: 1990 }).none, true); assert.equal(rarityBreakdown({ ty: 'p', ser: 'x' }).conf, 'low'); assert.equal(rarityBreakdown({ ty: 'p', y: 2020, ser: 'x' }).conf, 'high');
+});
+await ok('rubber tyres at either end of the wheel code: premium, and a Treasure Hunt with them is the Super one', () => {
+  const { isRubber, refineType } = cls;
+  for (const w of ['RR5SP', 'Gray SRR', 'Dark Grey C4SPRR', 'CragarRR', 'RRSteelie', 'Real Riders']) assert.ok(isRubber(w), w); for (const w of ['10SP', 'PR5', 'Chrome mirror', 'MM5', '', 'CARRERA']) assert.ok(!isRubber(w), w);
+  assert.equal(refineType('m', { ser: 'Fast & Furious', wh: 'Gray SRR', y: 2025 }), 'p'); assert.equal(refineType('m', { ser: 'Mainline', wh: 'GYRR', y: 1984 }), 'm');
+  assert.equal(refineType('th', { wh: 'RR5SP', y: 2024 }), 'sth'); assert.equal(refineType('th', { wh: 'RR5SP', y: 1998 }), 'th'); assert.equal(refineType('m', { ser: 'Batman 5-Pack', y: 2026 }), 'mp'); assert.equal(refineType('p', { ser: 'Car Culture 2-Pack' }), 'p');
+});
+await ok('film, game or racing, from the series', async () => {
+  const { themeOf } = await L('/shared/theme.js');
+  assert.deepEqual(themeOf('Fast & Furious: Boost Mode'), { kind: 'film', name: 'Fast & Furious' }); assert.equal(themeOf('Need For Speed').kind, 'game'); assert.equal(themeOf('Formula One 5-Pack').kind, 'race'); assert.equal(themeOf('HW Dirt'), null); assert.equal(themeOf(''), null);
+});
 
 console.log('crypto');
 await ok('AES-GCM roundtrip + wrong password fails', async () => {
@@ -292,6 +309,23 @@ await ok('name and code together find the car through reading errors; an unsure 
   h = S.matchOcr('QQS01'); assert.equal(h.length, 2); assert.ok(!h[0].sure, 'two cars carry the code');
   assert.equal(S.matchOcr('HOT WHEELS MADE IN MALAYSIA 2019').length, 0, 'text found on every base names no car');
 });
+await ok('what is stamped under the car: batch year, country, and a misread batch is dropped', () => {
+  assert.equal(S.batchYear('U26A'), 2025); assert.equal(S.batchYear('T28'), 2024); assert.equal(S.batchYear('S21'), 2023); assert.equal(S.batchYear('A05'), 2008); assert.equal(S.batchYear('GRX89'), 0);
+  assert.deepEqual(S.baseClues('Porsche\n(c) 1998, 2022 Mattel\nmade in Malaysia\nS21\nS21'), { made: 'Malaysia', batch: 'S21' });
+  assert.equal(S.baseClues('(c) 2022 Mattel\nMade in THAILAN\nB26').batch, '', '2009 cannot be right for a base of 2022'); assert.equal(S.baseClues('THAILAN 2022').made, 'Thailand');
+});
+await ok('the batch and the country put the right version first, and hide nothing', async () => {
+  const { versionsHTML } = await L('/src/versions.js');
+  const m3 = [['m1', 'Red', 2021, 'QQG89', 'Malaysia'], ['m2', 'Neon orange', 2024, 'QQH78', 'Thailand'], ['m3', 'Black', 2026, 'QQJ27', 'Thailand']].map(([id, col, y, toy, made]) => cat.rowToVariant([id, 'Test Racer', toy, col, 'S' + y, y, 'm', '', 'QQV93', '', '', '', made]));
+  cat.indexCatalogue(m3); S.indexOwned([]);
+  const h = versionsHTML({ key: m3[0].k, q: 'QQG89', act: 'x', famAct: 'y', prod: 'T28', made: 'Thailand' }); const at = (id) => h.indexOf(`data-id="${id}"`);
+  assert.ok(at('m2') > 0 && at('m2') < at('m3') && at('m3') < at('m1'), 'orange first, red last but still there');
+  assert.equal(versionsHTML({ key: m3[0].k, q: 'QQG89', act: 'x', famAct: 'y' }).includes('ok">prob'), false); cat.indexCatalogue(cars);
+});
+await ok('a lone number in a noisy photo is not a model year', () => {
+  const m = [['p1', "'10 Test Racer", 2011], ['p2', 'Test Racer', 2020], ['p3', 'Test Racer GT2', 2012]].map(([id, n, y]) => R0(id, n, 'QQP0' + y % 10, 'Red', 'S', y)); cat.indexCatalogue(m); S.indexOwned([]);
+  assert.equal(S.matchOcr('Test Racer GTZ\n(c) 2011, 20 Mattel\n10 1 / ,')[0].name, 'Test Racer GT2'); cat.indexCatalogue(cars);
+});
 await ok('did you mean: only for unknown codes, never as a result', () => {
   assert.equal(S.nearCodes('QQAO1')[0].code, 'QQA01'); assert.equal(S.searchCastings('QQAO1').length, 0); assert.equal(S.nearCodes('QQA01').length, 0); assert.equal(S.nearCodes('Test Coupe').length, 0);
 });
@@ -401,6 +435,18 @@ await ok('a correction survives a database update, goes into the backup and can 
   await cat.saveFix(cat.cat.byId.get('new-id'), {}); assert.equal(cat.cat.byId.get('new-id').ser, 'Test Speed'); assert.equal(cat.cat.fixes.length, 0);
   await Bk.restore(b); assert.equal(cat.cat.byId.get('new-id').ser, 'Right Series'); assert.ok(await Rf.isDue(), 'links are checked again after a restore');
   await cat.saveFix(cat.cat.byId.get('new-id'), {});
+});
+await ok('the wrong version was saved: change it and keep everything that is his; undo works', async () => {
+  const right = R0('v2', 'Test Coupe', 'QQA44', 'Orange', 'Fast & Furious', 2025, 'm', 'Black stripe', 'Gray SRR', 'QQA00'); upd([T0, right], 40); assert.equal(cat.cat.byId.get('v2').ty, 'p', 'rubber tyres: premium');
+  await put([{ id: 'x', vid: 'n1', qty: 3, prod: 'U03A', loc: 'Box', note: 'mine', photo: 'data:,', bm: 'metal', src: Rf.srcOf(T0), snap: St.makeSnap(T0) }]); const before = JSON.stringify(mine('x').snap);
+  await Rf.changeVersion(mine('x'), cat.cat.byId.get('v2')); const o = mine('x');
+  assert.deepEqual([o.vid, o.snap.col, o.snap.cf, o.snap.ser, o.snap.y, o.snap.ty, o.snap.toy], ['v2', 'Orange', 'orange', 'Fast & Furious', 2025, 'p', 'QQA44']); assert.deepEqual([o.qty, o.prod, o.loc, o.note, o.photo, o.bm], [3, 'U03A', 'Box', 'mine', 'data:,', 'metal']);
+  assert.equal(S.verdict(T0.k, { vid: 'v2', cf: 'orange' }).level, 'red'); assert.equal((await Rf.refreshCars()).done.length, 0);
+  await Rf.undoRefresh(); assert.equal(JSON.stringify(mine('x').snap), before); assert.equal(mine('x').vid, 'n1');
+});
+await ok('cars saved as mainline only by default follow the better line rule without a question', async () => {
+  upd([R0('q1', 'Test Coupe', 'QQA01', 'Blue', 'Test 5-Pack', 2024)], 41); await put([{ id: 'l', vid: 'q1', qty: 1, prod: '', snap: { ...St.makeSnap(cat.cat.byId.get('q1')), ty: 'm' } }]);
+  await Rf.refreshCars(); assert.equal(mine('l').snap.ty, 'mp'); assert.equal(Rf.questions().length, 0);
 });
 await ok('an interrupted update changes nothing; a deleted car is not brought back', async () => {
   const pid = St.S.profile.id; const before = JSON.stringify(await inDb(pid)); const ids = S.own.list.map((o) => o.id);

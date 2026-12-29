@@ -143,6 +143,29 @@ export function fixCode(tok) {
 export const isBatch = (t) => { const m = /^[A-HJ-NPR-Z](\d{2})[A-Z]?$/.exec(t); return !!m && +m[1] >= 1 && +m[1] <= 53; };
 const isYear = (t) => /^(19[6-9]\d|20[0-4]\d)$/.test(t);
 
+const LETTERS = 'ABCDEFGHJKLMNPRSTUVWXYZ'; // A = 2008; I, O and Q are not used
+/** The year a car was made, from the code stamped on its base: "U26A" = week 26 of 2025. 0 when it is not such a code. */
+export function batchYear(code) { const c = codeKey(code); return isBatch(c) ? 2008 + LETTERS.indexOf(c[0]) : 0; }
+
+const COUNTRIES = ['Malaysia', 'Thailand', 'Indonesia', 'Vietnam', 'China', 'India', 'Mexico'];
+/** What a base says about WHICH version it is: the country, and the batch when it can be true. */
+export function baseClues(text) {
+  const up = String(text || '').toUpperCase(); const toks = up.split(/[^A-Z0-9]+/);
+  const made = COUNTRIES.find((c) => toks.some((x) => x === c.toUpperCase() || (c.length > 6 && Math.abs(x.length - c.length) <= 1 && levenshtein(x, c.toUpperCase(), 1) <= 1))) || '';
+  const newest = Math.max(0, ...(up.match(/\b20[0-4]\d\b/g) || []).map(Number));
+  // The base is read several times: a real batch comes back, a misread one does not.
+  const batch = toks.find((x) => isBatch(x) && batchYear(x) >= newest && batchYear(x) <= new Date().getFullYear() && toks.filter((y) => y === x).length > 1) || '';
+  return { made, batch: newest ? batch : '' }; // without a (c) year to check against, a misread batch would point to the wrong year
+}
+
+/** How well a version agrees with what is stamped under the car: > 0 likely, < 0 unlikely, 0 no information. */
+export function versionFit(v, { prod = '', made = '' } = {}) {
+  const y = batchYear(prod); let s = 0;
+  if (y && v.y) s += v.y === y || v.y === y + 1 ? 2 : -2; // sold in the year it was made, or the next
+  if (made && v.made) s += norm(v.made) === norm(made) ? 1 : -1;
+  return s;
+}
+
 export function parseOcrText(text) {
   const up = String(text || '').toUpperCase();
   const raw = up.split(/[^A-Z0-9]+/).filter((t) => t.length >= 3 && t.length <= 6);
@@ -156,6 +179,20 @@ export function parseOcrText(text) {
   }
   const words = norm(text).split(' ').filter((w) => w.length >= 3 && !/^\d+$/.test(w));
   return { codes: [...codes], words, batch };
+}
+
+const ANCHORS = ['MATTEL', 'MALAYSIA', 'THAILAND', 'INDONESIA', 'VIETNAM', 'WHEELS', '1186'];
+/** Does this text look like the underside of a car? Tells the right way up from noise. `codeOnly`: is there a known card or base code in it? */
+export function baseScore(text, codeOnly = false) {
+  const toks = [...new Set(String(text || '').toUpperCase().split(/[^A-Z0-9]+/))];
+  const code = toks.some((x) => MODERN.test(x) && castingsForCode(x).length);
+  if (codeOnly) return code;
+  let s = code ? 4 : 0;
+  for (const x of toks) {
+    if (x.length >= 4 && ANCHORS.some((a) => Math.abs(a.length - x.length) <= 1 && levenshtein(a, x, a.length > 5 ? 2 : 0) <= (a.length > 5 ? 2 : 0))) s += 3;
+    else if (isYear(x)) s += 1;
+  }
+  return s;
 }
 
 const NOISE = new Set('MATTEL HOT WHEELS PREMIUM CAR CULTURE MALAYSIA CHINA THAILAND INDONESIA VIETNAM SCALE DIECAST DIE CAST METAL REAL RIDERS HAMMER DROP TM INC EL SEGUNDO CA USA MADE IN ALL RIGHTS RESERVED AGES YEARS WARNING CHOKING HAZARD SMALL PARTS COLLECTOR COLLECTORS SERIES NEW MODEL THE AND FOR WITH OF'.split(' '));
@@ -219,6 +256,9 @@ export function matchOcr(text, limit = 6) {
       b = 0;
       for (const o of words) {
         if (o === w) { b = 1; break; }
+        // "GTZ" read for "GT2": short words may only differ by letters that look alike
+        if (w.length === 3 && o.length === 3 && /\d/.test(w)) { const d = codeDistance(o.toUpperCase(), w.toUpperCase()); if (d <= 0.4) b = Math.max(b, 0.85); }
+        if (o.length === 2 && w.length === 3 && w.startsWith(o)) b = Math.max(b, 0.6);
         if (w.length < 4 || Math.abs(o.length - w.length) > 2) continue;
         const max = Math.floor(Math.max(o.length, w.length) * 0.4);
         const d = levenshtein(o, w, max);
@@ -228,28 +268,35 @@ export function matchOcr(text, limit = 6) {
     }
     return b;
   };
+  // A lone "10" is in every noisy photo. As the model year of a name it stands right before the make: "'10 BMW".
+  const flat = ` ${norm(text)} `;
+  const read = (x, next) => (/^\d{1,2}$/.test(x) && next && !flat.includes(` ${x} ${next} `) ? sim(x) * 0.4 : sim(x));
+  // The oldest (c) year is the year the model was made: it came out then or a year later.
+  const made = Math.min(...(String(text).match(/\b(?:19[6-9]|20[0-4])\d\b/g) || []).map(Number));
   const out = [];
   for (const { c, words: ws, w, sum, codes: cc } of ocrIndex()) {
-    let ns = 0; ws.forEach((x, i) => { ns += sim(x) * Math.max(0.1, w[i]); });
-    const name = sum ? ns / sum : 0;                      // how much of the car's name was read
+    let ns = 0; let letters = 0; ws.forEach((x, i) => { const q = read(x, ws[i + 1]); ns += q * Math.max(0.1, w[i]); if (q >= 0.6) letters += x.length * q; });
+    // How much of the car's name was read. Two or three letters turn up by chance in any noisy photo.
+    const name = sum ? (ns / sum) * Math.min(1, letters / 6) : 0;
     const ex = exact.get(c.key);
     let code = ex ? (ex.digits ? 0.5 : 1) : 0;            // a digits-only code needs the name to agree
     if (!code) for (const x of near) for (const k of cc) { const d = codeDistance(x, k); if (d < 2) code = Math.max(code, 1 - d / 2.2); }
-    const s = name * Math.min(1, sum / 6) * 0.9 + code + (code && name > 0.3 ? 0.3 : 0);
+    // Between names that fit equally well the longer one was read more completely ("BMW M3 GT2" over "BMW M3").
+    const s = name * Math.min(1, sum / 6) * 0.9 + (name > 0.6 ? Math.min(20, letters) / 100 : 0) + (name > 0.3 && (c.y0 === made || c.y0 === made + 1) ? 0.2 : 0) - (Number.isFinite(made) && c.y0 < made - 1 ? 0.1 : 0) + code + (code && name > 0.3 ? 0.3 : 0);
     if (s > 0.45) out.push({ c, s, name, ex });
   }
   out.sort((a, b) => b.s - a.s || a.c.name.localeCompare(b.c.name));
   return out.slice(0, limit).map((x, i) => {
     const lead = i === 0 ? x.s - (out[1]?.s ?? 0) : 0;
-    // Only a code read exactly, with nothing else in the text pointing to another car, may skip the question.
+    // Only a code read exactly together with the name, with nothing else in the text pointing to another car, may skip the question.
     const other = out.some((y) => y !== x && y.name >= 0.6 && y.name > x.name);
-    const sure = i === 0 && lead >= 0.2 && !!x.ex && !x.ex.digits && x.ex.alone && !other;
-    return { ...x.c, score: x.ex && !x.ex.digits ? 100 : Math.min(95, Math.round(x.s * 60)), why: x.ex?.code || 'name', sure };
+    const sure = i === 0 && lead >= 0.2 && !!x.ex && !x.ex.digits && x.ex.alone && x.name >= 0.4 && !other;
+    return { ...x.c, score: x.ex && !x.ex.digits ? 100 : Math.min(95, Math.round(x.s * 60)), why: x.ex?.code || 'name', fit: x.name, lead, sure };
   });
 }
 
 /* ---------------- Duplicate verdict ---------------- */
-const PLAIN = new Set(['m', 'ex']);
+const PLAIN = new Set(['m', 'mp', 'ex']);
 const line = (ty) => (!ty || PLAIN.has(ty) ? 'plain' : ty);
 /** Graphics of an owned car, when they are known (from the catalogue row it was added from). */
 const decoOf = (o) => norm(o.snap.tp || cat.byId.get(o.vid)?.tp || '');

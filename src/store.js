@@ -8,7 +8,7 @@ import { indexOwned, own } from './search.js';
 
 export const S = {
   profile: null, profiles: [], tab: 'col', shop: false,
-  f: { q: '', brand: '', sort: 'new', layout: 'list', status: '' },
+  f: { q: '', brand: '', sort: 'new', layout: 'list', status: '', kind: '' },
   chk: { q: '', cf: '', prod: '', ser: '', photo: '', pick: null },
   sync: null, locked: false,
 };
@@ -114,11 +114,11 @@ function findExact(snap, vid) {
   return (own.byKey.get(snap.key) || []).find((o) => !o.vid === !vid && o.snap.cf === snap.cf && norm(o.snap.ser) === norm(snap.ser)) || null;
 }
 
-export async function addOwned({ vid = null, snap, qty = 1, prod = '', loc = '', st = 'loose', note = '', photo = '', separate = false, src = null }) {
+export async function addOwned({ vid = null, snap, qty = 1, prod = '', loc = '', st = 'loose', note = '', photo = '', separate = false, src = null, bm = '' }) {
   const ex = separate ? null : findExact(snap, vid);
   let rec; let merged = false;
   if (ex) { ex.qty += qty; rec = ex; merged = true; if (prod && !ex.prod) ex.prod = codeKey(prod); }
-  else rec = { id: uid(), pid: S.profile.id, vid, snap, qty, prod: codeKey(prod), loc, st, note, photo, added: Date.now(), ...(src ? { src } : {}) };
+  else rec = { id: uid(), pid: S.profile.id, vid, snap, qty, prod: codeKey(prod), loc, st, note, photo, added: Date.now(), ...(src ? { src } : {}), ...(bm ? { bm } : {}) };
   await db.put('owned', rec);
   if (!merged) { own.list.push(rec); }
   indexOwned(own.list);

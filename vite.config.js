@@ -29,11 +29,13 @@ function obfuscate() {
       if (process.env.NO_OBFUSCATE) return;
       for (const f of Object.values(bundle)) {
         if (f.type !== 'chunk' || !f.fileName.endsWith('.js')) continue;
+        // Loops over millions of pixels and letters (src/pixels.js, shared/text.js): names are still scrambled, but no added control flow or string lookups.
+        const heavy = f.name === 'pixels';
         f.code = JavaScriptObfuscator.obfuscate(f.code, {
           sourceType: 'module', target: 'browser', compact: true, simplify: true,
           identifierNamesGenerator: 'hexadecimal', renameGlobals: false, renameProperties: false,
-          stringArray: true, stringArrayEncoding: ['base64'], stringArrayThreshold: 0.8, stringArrayRotate: true, stringArrayShuffle: true, stringArrayWrappersCount: 2,
-          controlFlowFlattening: true, controlFlowFlatteningThreshold: 0.2,
+          stringArray: !heavy, stringArrayEncoding: ['base64'], stringArrayThreshold: 0.8, stringArrayRotate: true, stringArrayShuffle: true, stringArrayWrappersCount: 2,
+          controlFlowFlattening: !heavy, controlFlowFlatteningThreshold: 0.2,
           deadCodeInjection: false, selfDefending: false, debugProtection: false, transformObjectKeys: false,
           splitStrings: false, unicodeEscapeSequence: false, disableConsoleOutput: false,
         }).getObfuscatedCode();
@@ -60,5 +62,7 @@ export default defineConfig({
   base: './',
   define: { __APP_VERSION__: JSON.stringify(VERSION), __APP_BUILD__: JSON.stringify(BUILD_ID), __APP_SHA__: JSON.stringify(sha), __APP_BUILT__: JSON.stringify(BUILT) },
   plugins: [devData(), versionFile(), obfuscate()],
-  build: { target: 'es2020', sourcemap: false, assetsInlineLimit: 0, chunkSizeWarningLimit: 900 },
+  build: { target: 'es2020', sourcemap: false, assetsInlineLimit: 0, chunkSizeWarningLimit: 900,
+    // The smoke test runs one plain file, so the split is only made in the real, obfuscated build.
+    rollupOptions: { output: process.env.NO_OBFUSCATE ? {} : { manualChunks: (id) => (/\/(?:src\/pixels|shared\/text)\.js$/.test(id) ? 'pixels' : undefined) } } },
 });

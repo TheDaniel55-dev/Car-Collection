@@ -26,6 +26,7 @@ const plain = { // the value without its decoration
 const says = (f, x) => (f === 'num' && !/\d/.test(x || '') ? '' : f === 'ser' && /^list$/i.test(x || '') ? '' : x);
 /** Is the database value the same thing, only written better? Then it may replace the old spelling. */
 function rewording(f, from, to) {
+  if (f === 'ty') return from === 'm' && (to === 'p' || to === 'mp' || to === 'ex'); // 'm' is only the default, nobody said it
   if (f === 'ser') return plain.ser(from) === plain.ser(to) || norm(to).endsWith(' ' + norm(from));
   if (f === 'num') return /^\d+$/.test(String(from).trim()) && plain.num(from) === plain.num(to);
   return f === 'wh' && plain.wh(from) === plain.wh(to);
@@ -98,7 +99,8 @@ async function commit(ids, edit, metas) {
 const undoKey = () => `refreshUndo:${S.profile.id}`;
 const seenKey = () => `refreshSeen:${S.profile.id}`;
 const knownKey = () => `known:${S.profile.id}`;
-const stamp = () => `${cat.manifest?.version ?? 0}|${cat.manifest?.built ?? ''}`;
+const RULES = 2; // raise it when the app itself learns to read the same data better, so the cars are looked at again
+const stamp = () => `${cat.manifest?.version ?? 0}|${cat.manifest?.built ?? ''}|${RULES}`;
 
 export const isDue = async () => !!cat.list.length && !cat.seed && (await db.getMeta(seenKey())) !== stamp();
 /** After a restore the cars may carry links from another database. */
@@ -162,6 +164,13 @@ export async function pickVersion(rec, vid) {
   const linked = { ...rec, vid, hold: undefined, ask: undefined }; const p = planCar(linked);
   const set = Object.fromEntries(Object.entries(p.set).map(([f, to]) => [f, [rec.snap[f] ?? '', to]]));
   return commit([rec.id], (r) => { const n = { ...r, vid, src: p.src || r.src, snap: { ...r.snap, ...p.set } }; delete n.hold; delete n.ask; return n; }, await withUndo(rec.id, [rec.vid, vid], set));
+}
+/** He saved the wrong version: everything that comes from the database follows the new one. The name, quantity, batch, place, note and photo stay. */
+export async function changeVersion(rec, v) {
+  const w = rowSnap(v); const s = rec.snap;
+  const next = { ...s, ...w, name: s.name, key: s.key, cf: w.cf || s.cf, base: w.base || s.base };
+  const set = Object.fromEntries(Object.keys(next).filter((f) => next[f] !== s[f]).map((f) => [f, [s[f] ?? '', next[f]]]));
+  return commit([rec.id], (r) => { const n = { ...r, vid: v.id, src: srcOf(v), snap: next }; delete n.hold; delete n.ask; return n; }, await withUndo(rec.id, [rec.vid, v.id], set));
 }
 /** "Use what the database says" for the fields shown. */
 export async function acceptDiff(q) {

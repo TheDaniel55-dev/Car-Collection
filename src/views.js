@@ -4,20 +4,22 @@ import { brandOf, CATEGORIES } from '../shared/brands.js';
 import { FAMILIES } from '../shared/colors.js';
 import { t, tl, fmtDate, getLang } from './i18n.js';
 import { cat, syncCatalogue } from './catalogue.js';
-import { own, findCars, matchOcr, parseOcrText, castingByKey, variantsOf, ownedOf, verdict, codeVerdict } from './search.js';
+import { own, findCars, matchOcr, baseClues, castingByKey, variantsOf, ownedOf, verdict, codeVerdict } from './search.js';
 import { versionsHTML, versionDetailHTML, familiesOf, nearHTML } from './versions.js';
 import { S, opt, saveProfile, wipeCollection } from './store.js';
 import { progress, seriesGroups } from './series.js';
-import { rarityBreakdown, TIER_COLORS } from './rarity.js';
+import { rarityBreakdown, rarity } from './rarity.js';
+import { isRubber } from '../shared/classify.js';
+import { themeOf } from '../shared/theme.js';
 import { noteKnown } from './refresh.js';
 import { missingList, missingText, clearMissing } from './missing.js';
-import { readPhoto } from './photo.js';
+import { readPhoto, readScan } from './photo.js';
 import { recognize } from './ocr.js';
 import { exportEncrypted, buildBackup, toCSV, saveFile, parseBackup, restore } from './backup.js';
 import { hashPin, randomSalt } from './crypto.js';
 import { openSheet, setSheet, closeSheet, closeAllSheets, toast, ring, $, $$, buzz } from './ui.js';
 import { acts, ins, chs, hooks } from './registry.js';
-import { dot, thumb, pill, palettePicker, field, cname, typeLabel } from './common.js';
+import { dot, thumb, pill, scorePill, palettePicker, field, cname, typeLabel } from './common.js';
 import { openAdd, openCar } from './sheets.js';
 import { cmpHTML } from './compare.js';
 
@@ -70,12 +72,24 @@ acts['wish-add'] = async (el) => {
 };
 acts['wish-del'] = async (el) => { const w = (S.profile.wish || []).slice(); w.splice(Number(el.dataset.i), 1); S.profile.wish = w; await saveProfile(); hooks.refresh(); };
 
+/** Ways to look at the collection besides the make. A chip is shown only when some car fits it. */
+const KINDS = {
+  premium: (o) => ['p', 'rlc', 'sth'].includes(o.snap.ty), metal: (o) => o.bm === 'metal', rubber: (o) => isRubber(o.snap.wh),
+  film: (o) => themeOf(o.snap.ser)?.kind === 'film', game: (o) => themeOf(o.snap.ser)?.kind === 'game', race: (o) => themeOf(o.snap.ser)?.kind === 'race',
+};
+function kindChips() {
+  const n = Object.entries(KINDS).map(([k, f]) => [k, own.list.reduce((a, o) => a + (f(o) ? o.qty : 0), 0)]).filter((x) => x[1]);
+  return n.length ? `<div class="chips">${n.map(([k, c]) => `<button type="button" class="pl ${S.f.kind === k ? 'on' : ''}" data-act="col-kind" data-v="${k}" aria-pressed="${S.f.kind === k}">${esc(t('kind.' + k))} ${c}</button>`).join('')}</div>` : '';
+}
+acts['col-kind'] = (el) => { S.f.kind = S.f.kind === el.dataset.v ? '' : el.dataset.v; hooks.refresh(); };
+
 const SORTS = ['new', 'name', 'base', 'year', 'colour', 'rarity'];
 function filtered() {
   const f = S.f; const q = norm(f.q);
   let a = own.list.filter((o) => {
     if (f.brand && brandOf(o.snap.name) !== f.brand) return false;
     if (f.status && o.st !== f.status) return false;
+    if (f.kind && !KINDS[f.kind](o)) return false;
     if (!q) return true;
     const h = norm(`${o.snap.name} ${o.snap.base} ${o.snap.toy} ${o.snap.col} ${o.snap.ser} ${o.note} ${o.loc} ${o.prod}`);
     return q.split(' ').every((w) => h.includes(w));
@@ -83,7 +97,7 @@ function filtered() {
   const by = {
     new: (x, y) => (y.added || 0) - (x.added || 0), name: (x, y) => x.snap.name.localeCompare(y.snap.name),
     base: (x, y) => (x.snap.base || '~').localeCompare(y.snap.base || '~'), year: (x, y) => (y.snap.cy || y.snap.y) - (x.snap.cy || x.snap.y),
-    colour: (x, y) => x.snap.cf.localeCompare(y.snap.cf), rarity: (x, y) => rarityBreakdown(y.snap).score - rarityBreakdown(x.snap).score,
+    colour: (x, y) => x.snap.cf.localeCompare(y.snap.cf), rarity: (x, y) => rarity(y.snap) - rarity(x.snap),
   }[f.sort] || (() => 0);
   a = a.slice().sort(by);
   return a;
@@ -121,6 +135,7 @@ export function collectionHTML() {
   ${wishHTML()}
   <input class="search" data-in="col-q" placeholder="${esc(t('col.search'))}" value="${esc(S.f.q)}" aria-label="${esc(t('col.search'))}" autocomplete="off">
   <div class="chips" id="col-chips">${chipsHTML(brands)}</div>
+  ${kindChips()}
   <div class="row"><select class="g" data-ch="col-sort" aria-label="${esc(t('sort'))}">${SORTS.map((k, i) => `<option value="${k}" ${S.f.sort === k ? 'selected' : ''}>${esc(tl('sort.opts')[i])}</option>`).join('')}</select>
   ${opt('carded') ? `<select data-ch="col-status" aria-label="${esc(t('f.status'))}"><option value="">${esc(t('all'))}</option><option value="carded" ${S.f.status === 'carded' ? 'selected' : ''}>${esc(t('carded'))}</option><option value="loose" ${S.f.status === 'loose' ? 'selected' : ''}>${esc(t('loose'))}</option></select>` : ''}
   <button type="button" class="pl" data-act="col-layout" aria-label="${esc(t('layout'))}">${S.f.layout === 'list' ? '▦' : '☰'}</button></div>
@@ -172,7 +187,7 @@ function shopScore(pick, vars) {
   const val = lo === hi ? `${hi}` : `${lo}–${hi}`;
   const hasTH = vars.some((v) => v.ty === 'th' || v.ty === 'sth');
   const colourData = vars.some((v) => v.cf);
-  return `<div class="scorebox"><div class="row"><b class="g">${esc(t('chk.score'))}</b><span class="chip pill" style="background:${TIER_COLORS[top.tier]}">${val} · ${esc(t('tier.' + top.tier))}</span></div>
+  return `<div class="scorebox"><div class="row"><b class="g">${esc(t('chk.score'))}</b>${scorePill(top, val)}</div>
   ${lo === hi ? '' : `<p class="small">${esc(t('chk.scoreRange', { a: lo, b: hi, n: scores.length }))}</p>`}
   <p class="small">${esc(t('chk.conf.' + conf))}</p>
   ${hasTH ? `<p class="warn">⚠ ${esc(t('chk.thWarn'))}</p><button type="button" class="btn s" data-act="th-guide">${esc(t('th.btn'))}</button>` : ''}
@@ -230,7 +245,7 @@ function checkResult() {
   <div class="row wrap"><button type="button" class="btn light" data-act="chk-add">${esc(level === 'red' ? t('chk.addAnyway') : t('add.title'))}</button>
   <button type="button" class="btn light" data-act="wish-add" data-key="${esc(pick.key)}" data-name="${esc(pick.name)}" data-cf="${esc(c.cf || '')}">${isWished(pick.key, c.cf) ? '♥ ' + esc(t('wish.in')) : '♡ ' + esc(t('wish.add'))}</button></div></div>
   ${chosen ? versionDetailHTML(chosen) : ''}
-  <div class="card vpick"><b>${esc(t(vars.length ? 'vp.title' : 'chk.colour'))}</b>${versionsHTML({ key: pick.key, cf: c.cf, vid: c.vid, q: c.q, act: 'chk-variant', famAct: 'chk-col' })}
+  <div class="card vpick"><b>${esc(t(vars.length ? 'vp.title' : 'chk.colour'))}</b>${versionsHTML({ key: pick.key, cf: c.cf, vid: c.vid, q: c.q, act: 'chk-variant', famAct: 'chk-col', prod: c.prod, made: c.made })}
   <details class="more" ${stockOpen ? 'open' : ''}><summary>${esc(t('vp.stock'))}</summary>${palettePicker(c.cf, 'chk-col', t('vp.stock'), true)}</details></div>
   <div class="card">${shopScore(pick, vars)}</div>`;
 }
@@ -258,7 +273,9 @@ acts['chk-recent'] = (el) => { Object.assign(S.chk, { q: el.dataset.name, cf: el
 acts['chk-recent-clear'] = async () => { S.profile.recent = []; await saveProfile(); hooks.refresh(); };
 
 const redoCheck = () => { const r = $('#chk-res'); if (r) r.innerHTML = checkResult(); };
-ins['chk-q'] = (el) => { Object.assign(S.chk, { q: el.value, pick: null, vid: null, ser: '', cf: '', opts: null }); redoCheck(); };
+/** What was read from one car's base says nothing about the next car. */
+const dropClues = () => { if (S.chk.scan) Object.assign(S.chk, { prod: '', scan: false }); S.chk.made = ''; const p = $('#chk-prod'); if (p) p.value = S.chk.prod; };
+ins['chk-q'] = (el) => { dropClues(); Object.assign(S.chk, { q: el.value, pick: null, vid: null, ser: '', cf: '', opts: null }); redoCheck(); };
 ins['chk-prod'] = (el) => { S.chk.prod = el.value; redoCheck(); };
 acts['chk-col'] = (el) => { S.chk.cf = S.chk.cf === el.dataset.v ? '' : el.dataset.v; S.chk.vid = null; S.chk.ser = ''; redoCheck(); };
 acts['chk-pick'] = (el) => {
@@ -266,7 +283,7 @@ acts['chk-pick'] = (el) => {
   if (!c.q.trim()) { c.q = castingByKey(key)?.name || ''; const i = $('#chk-q'); if (i) i.value = c.q; }
   Object.assign(c, { pick: key, vid: null, ser: '', cf: '', opts: null }); redoCheck();
 };
-acts['chk-code'] = (el) => { Object.assign(S.chk, { q: el.dataset.code, pick: null, vid: null, ser: '', cf: '', opts: null }); hooks.refresh(); };
+acts['chk-code'] = (el) => { dropClues(); Object.assign(S.chk, { q: el.dataset.code, pick: null, vid: null, ser: '', cf: '', opts: null }); hooks.refresh(); };
 acts['chk-variant'] = (el) => {
   const v = cat.byId.get(el.dataset.id); if (!v) return;
   if (S.chk.vid === v.id) Object.assign(S.chk, { vid: null, ser: '' });
@@ -276,7 +293,7 @@ acts['chk-variant'] = (el) => {
 };
 acts['chk-add'] = () => {
   // Exactly the car (and version) on the screen, whatever its place in the list.
-  openAdd({ key: currentCar()?.key, cf: S.chk.cf, q: S.chk.q, vid: S.chk.vid, prod: S.chk.prod });
+  openAdd({ key: currentCar()?.key, cf: S.chk.cf, q: S.chk.q, vid: S.chk.vid, prod: S.chk.prod, made: S.chk.made });
 };
 acts['miss-copy'] = async () => {
   const text = missingText();
@@ -298,16 +315,15 @@ chs['chk-ocr'] = async (el) => {
   const f = el.files[0]; if (!f) return;
   toast(t('ocr.loading'), 60000);
   try {
-    const r = await readPhoto(f, 'high');
-    const text = await recognize(r.canvas, (m) => { if (m.status === 'recognizing text') toast(t('ocr.reading', { p: Math.round((m.progress || 0) * 100) }), 8000); });
-    const hits = matchOcr(text);
-    const { batch } = parseOcrText(text);
-    if (batch) S.chk.prod = batch;
+    const text = await recognize(await readScan(f), (p) => toast(t('ocr.reading', { p: Math.round(p * 100) }), 20000));
+    const hits = matchOcr(text).filter((h) => h.score >= 38);
+    const clue = baseClues(text);
+    Object.assign(S.chk, { prod: clue.batch, made: clue.made, scan: true });
     if (!hits.length) { toast(t('ocr.nomatch'), 4000); return; }
     if (hits[0].sure) Object.assign(S.chk, { q: hits[0].name, pick: hits[0].key, vid: null, ser: '', cf: '', opts: null });
     else Object.assign(S.chk, { q: '', pick: null, vid: null, ser: '', cf: '', opts: hits.slice(0, 4).map((h) => h.key) });
     toast(t('ocr.done')); hooks.refresh();
-  } catch { toast(t('ocr.unavailable'), 4000); }
+  } catch (e) { if (e?.message !== 'stale') toast(t('ocr.unavailable'), 4000); }
 };
 
 /* =============================== SERIES =============================== */
@@ -366,10 +382,11 @@ acts['mine-export'] = async () => {
 export function statsHTML() {
   const list = own.list; const cars = list.reduce((a, o) => a + o.qty, 0);
   const rs = list.map((o) => ({ o, r: rarityBreakdown(o.snap) }));
-  const avg = rs.length ? Math.round(rs.reduce((a, x) => a + x.r.score, 0) / rs.length) : 0;
+  const scored = rs.filter((x) => !x.r.none); // a factory error has no score
+  const avg = scored.length ? Math.round(scored.reduce((a, x) => a + x.r.score, 0) / scored.length) : 0;
   const top = rs.slice().sort((a, b) => b.r.score - a.r.score).slice(0, 5);
   const tiers = new Map(Array.from({ length: 5 }, (_, i) => [t('tier.' + i), 0]));
-  rs.forEach((x) => tiers.set(t('tier.' + x.r.tier), tiers.get(t('tier.' + x.r.tier)) + x.o.qty));
+  scored.forEach((x) => tiers.set(t('tier.' + x.r.tier), tiers.get(t('tier.' + x.r.tier)) + x.o.qty));
   const dec = tally((o) => { const y = o.snap.cy || o.snap.y; return y ? `${String(y).slice(0, 3)}0s` : ''; });
   const third = opt('carded') ? [t('carded'), list.filter((o) => o.st === 'carded').reduce((a, o) => a + o.qty, 0)] : [t('stats.brands'), new Set(list.map((o) => brandOf(o.snap.name))).size];
   const dupes = list.filter((o) => o.qty > 1).reduce((a, o) => a + o.qty - 1, 0);

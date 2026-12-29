@@ -18,6 +18,20 @@ export function dominantColor(data) {
   return top ? top[0] : '';
 }
 
+/** A photo for reading text: large, not kept anywhere. */
+export function readScan(file, max = 2000) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file); const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, max / Math.max(img.width, img.height)); const cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(img.width * s)); cv.height = Math.max(1, Math.round(img.height * s));
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url); resolve(cv);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image')); };
+    img.src = url;
+  });
+}
+
 export function readPhoto(file, level = 'medium') {
   const [max, q] = QUALITY[level] || QUALITY.medium;
   return new Promise((resolve, reject) => {

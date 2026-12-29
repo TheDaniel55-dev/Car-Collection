@@ -4,7 +4,7 @@ import { t } from './i18n.js';
 import { cat } from './catalogue.js';
 import { own, searchCastings, variantsOf, ownedOf } from './search.js';
 import { S, opt } from './store.js';
-import { rarityBreakdown, TIER_COLORS } from './rarity.js';
+import { rarityBreakdown } from './rarity.js';
 import { palettePicker, cname, typeLabel, dot } from './common.js';
 import { acts, ins, chs, hooks } from './registry.js';
 import { $, toast } from './ui.js';
