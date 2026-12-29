@@ -22,6 +22,10 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
     for (const k of await caches.keys()) if (k.startsWith('cc-shell-') && k !== SHELL) await caches.delete(k);
+    // Data files carry their hash in the address, so every database version left ~11 MB behind for ever.
+    const keep = new Set(DATA_FILES.map((u) => new URL(u, self.registration.scope).href));
+    const d = await caches.open(DATA);
+    for (const r of await d.keys()) if (!keep.has(r.url)) await d.delete(r);
     await self.clients.claim();
   })());
 });

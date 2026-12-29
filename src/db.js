@@ -49,6 +49,21 @@ export async function replaceYear(y, rows) {
   return done(t);
 }
 
+/**
+ * Replace every car of one profile in a SINGLE transaction: either the whole new list is stored,
+ * or nothing changes. Never delete first and write later - an interruption would empty the collection.
+ */
+export async function replaceOwned(pid, rows) {
+  const d = await openDB(); const t = d.transaction('owned', 'readwrite'); const s = t.objectStore('owned');
+  const cur = s.index('pid').openKeyCursor(IDBKeyRange.only(pid));
+  cur.onsuccess = () => {
+    const c = cur.result;
+    if (c) { s.delete(c.primaryKey); c.continue(); return; }
+    try { for (const r of rows) s.put(r); } catch { t.abort(); }
+  };
+  return done(t);
+}
+
 export async function deleteOwnedFor(pid) {
   const d = await openDB(); const t = d.transaction('owned', 'readwrite'); const s = t.objectStore('owned');
   const cur = s.index('pid').openKeyCursor(IDBKeyRange.only(pid));

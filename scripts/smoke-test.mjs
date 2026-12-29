@@ -9,6 +9,9 @@ const dir = 'dist-test';
 let html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
 const js = fs.readFileSync(path.join(dir, html.match(/src="\.\/(assets\/[^"]+\.js)"/)[1]), 'utf8');
 html = html.replace(/<script type="module"[^>]*><\/script>/, '').replace(/<link rel="modulepreload"[^>]*>/g, '');
+// A made-up card code. The test once used a real one, and broke when the robot found that car.
+const NOCODE = 'QQZ97';
+if (fs.readdirSync('data').some((f) => fs.readFileSync(path.join('data', f), 'utf8').includes(NOCODE))) { console.error('SMOKE FAIL: the made-up code now exists in data/, choose another'); process.exit(1); }
 const errors = [];
 const vc = new VirtualConsole(); vc.on('jsdomError', (e) => errors.push(String(e.detail || e.message))); vc.on('error', (...a) => errors.push(a.join(' ')));
 const dom = new JSDOM(html, { url: 'http://localhost/', runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: vc });
@@ -39,11 +42,11 @@ const q = $('#add-q'); if (!q) fail('add sheet has no search input');
 q.value = 'GRX20'; q.dispatchEvent(new w.Event('input', { bubbles: true })); await wait(200);
 if (!/Supra/i.test($('.sheet-layer.on')?.textContent || '')) fail('seed car GRX20 not found in add search');
 console.log('add search finds seed car: ok');
-// a car that is not in the database (e.g. Premium HNT17): explanation + manual route with the code filled in
-q.value = 'HNT17'; q.dispatchEvent(new w.Event('input', { bubbles: true })); await wait(200);
+// a car that is not in the database: explanation + manual route with the code filled in
+q.value = NOCODE; q.dispatchEvent(new w.Event('input', { bubbles: true })); await wait(200);
 if (!$('#add-res .nf')) fail('unknown code shows no "not in the database" card');
 click($('#add-res .nf [data-act="add-manual"]')); await wait(150);
-if (($('#f-toy')?.value || '') !== 'HNT17') fail('typed code was not carried into the card-code field');
+if (($('#f-toy')?.value || '') !== NOCODE) fail('typed code was not carried into the card-code field');
 const fname = $('#f-name'); fname.value = 'supra'; fname.dispatchEvent(new w.Event('input', { bubbles: true })); await wait(150);
 if (!$('#f-sugg [data-act="f-usename"]')) fail('no known-model suggestion while typing the name');
 console.log('not-in-database flow (code kept, model suggestions): ok');
@@ -85,10 +88,10 @@ click($('[data-act="news-open"]')); await wait(150);
 { const layers = [...w.document.querySelectorAll('.sheet-layer.on')]; if (!layers.some((l) => /Ce e nou|What's new/.test(l.textContent))) fail("What's new did not open");
   const closeBtns = w.document.querySelectorAll('.sheet-layer.on [data-act="sheet-close"]'); click(closeBtns[closeBtns.length - 1]); await wait(200); }
 console.log('settings: version card + update buttons: ok');
-// hand-added car (code HNT17) shows up in Stats under "added by hand" and is found again by its code
+// hand-added car (made-up code) shows up in Stats under "added by hand" and is found again by its code
 click($('#nav [data-v="col"]')); await wait(150);
 click($('#fab')); await wait(200);
-{ const aq = $('#add-q'); aq.value = 'HNT17'; aq.dispatchEvent(new w.Event('input', { bubbles: true })); await wait(200); }
+{ const aq = $('#add-q'); aq.value = NOCODE; aq.dispatchEvent(new w.Event('input', { bubbles: true })); await wait(200); }
 click($('#add-res .nf [data-act="add-manual"]')); await wait(150);
 { const fn = $('#f-name'); fn.value = 'Bugatti Veyron'; fn.dispatchEvent(new w.Event('input', { bubbles: true })); await wait(100); }
 click($('[data-act="f-col"][data-v="black"]')); click($('[data-act="f-save"]')); await wait(400);
@@ -96,7 +99,7 @@ click($('#nav [data-v="sta"]')); await wait(200);
 if (!/Added by hand|Adăugate de mine/i.test($('#view')?.textContent || '')) fail('Stats has no "added by hand" list');
 if (!$('[data-act="mine-export"]')) fail('no export button for hand-added cars');
 click($('#nav [data-v="chk"]')); await wait(150);
-{ const c2 = $('#chk-q'); c2.value = 'HNT17'; c2.dispatchEvent(new w.Event('input', { bubbles: true })); await wait(250); }
+{ const c2 = $('#chk-q'); c2.value = NOCODE; c2.dispatchEvent(new w.Event('input', { bubbles: true })); await wait(250); }
 if (!/Veyron/i.test($('#chk-res')?.textContent || '')) fail('check tab does not find the hand-added car by its card code');
 console.log('hand-added car: listed in Stats + found by code in the shop check: ok');
 if (errors.length) fail('runtime errors');

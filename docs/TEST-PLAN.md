@@ -23,6 +23,17 @@ Automat (rulează în `npm test` și `npm run smoke`): chei de traducere EN/RO, 
 4. Importă un export vechi din prototip. ✔ exemplele „ex" sunt sărite, restul importate.
 5. Export CSV se deschide în Numbers/Excel.
 
+6. Importă aceeași copie într-un profil nou, apoi revino la primul. ✔ ambele au toate mașinile (înainte de 29 dec. 2026 primul rămânea gol).
+7. Copia readuce și lista de dorințe, fără dubluri.
+
+## 3b. Verificare și versiuni (faza 1)
+1. Notează câte mașini ai, apoi actualizează aplicația. ✔ același număr.
+2. Verifică → codul de pe baza unei mașini pe care o ai. ✔ apare mașina corectă și lista „Ce versiune este?”.
+3. Alege culoarea și versiunea ta. ✔ „O AI DEJA” și toate detaliile. Alege altă versiune de aceeași culoare. ✔ „VERIFICĂ”.
+4. Scrie un cod cu O în loc de 0 (ex. GRX2O). ✔ sugestii, nu verdict.
+5. Un cod dintr-un pachet (ex. X6999). ✔ listă de mașini, cu ale tale primele.
+6. Fotografiază 5 baze: ✔ mașina corectă sau întrebarea „Care mașină este?”. Notează unde greșește.
+
 ## 4. Profile și PIN
 1. Profil nou → colecție separată. Comută între profile. ✔ nu se amestecă.
 2. Setează PIN, închide aplicația. ✔ cere PIN la deschidere.

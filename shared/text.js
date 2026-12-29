@@ -22,6 +22,16 @@ export const castKey = (s) => norm(baseName(s)).replace(/ /g, '');
 /** Code key: uppercase letters and digits only (GRX20, U48N). */
 export const codeKey = (s) => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
+/** A real toy / casting code: 4+ letters and digits with at least one digit ("CHINA", "NONE", "N/A" are not codes). */
+export const isCode = (s) => { const c = codeKey(s); return c.length >= 4 && /\d/.test(c); };
+/** The wiki sometimes puts several codes in one cell ("FJV59 FKB14", "9505 / 14971", "HKD43 (Pack #)"). */
+export function splitCodes(raw) {
+  const s = String(raw ?? ''); if (!s) return [];
+  const parts = s.split(/[\s/,;()]+/).filter(isCode).map(codeKey);
+  if (parts.length) return [...new Set(parts)];
+  return isCode(s) ? [codeKey(s)] : [];
+}
+
 export const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 

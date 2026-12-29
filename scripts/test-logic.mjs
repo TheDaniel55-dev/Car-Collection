@@ -213,5 +213,133 @@ await ok('Real Riders wheels mark a car as premium when the series name says not
   assert.equal(classifyType('', '10SP'), 'm');
   assert.ok(rarityBreakdown({ ty: classifyType('', 'RRLW5'), y: 2024 }).score > rarityBreakdown({ ty: classifyType('', '10SP'), y: 2024 }).score);
 });
+console.log('colours');
+const { colorFamilies } = await L('/shared/colors.js');
+await ok('finish words are not colours', () => {
+  const want = { 'Metalflake Blue': 'blue', 'Metallic Green': 'green', 'Metalflake Dark Red': 'red', 'Pearl White': 'white', Pearl: 'white', 'Clear Red': 'red', 'Metalflake Silver': 'silver', ZAMAC: 'silver', Unpainted: 'silver', Gunmetal: 'grey', Titanium: '', 'Rosso Corsa': 'red', 'Spectraflame Antifreeze': 'lime', 'Light Blue': 'lightblue', 'Blue Chrome': 'blue', 'Lime Green': 'lime', 'Candy Apple': 'red', '': '' };
+  for (const [c, f] of Object.entries(want)) assert.equal(colorFamily(c), f, c);
+});
+await ok('two-tone: the colour named first is the main one', () => {
+  assert.deepEqual(colorFamilies('Red & White'), ['red', 'white']);
+  assert.deepEqual(colorFamilies('White with blue stripes'), ['white', 'blue']);
+  assert.deepEqual(colorFamilies('Dark Green and Light Green'), ['green']);
+});
+await ok('rows installed with the old colour rule are repainted on load', () => {
+  const v = { ...cat.rowToVariant(['r1', 'Test Coupe', 'QQA01', 'Metalflake Blue', 'S', 2024, 'm']), cf: 'silver' };
+  cat.indexCatalogue([v]); assert.equal(cat.cat.list[0].cf, 'blue');
+});
+
+console.log('codes');
+await ok('words are not codes; several codes in one cell are split', () => {
+  for (const x of ['CHINA', 'NONE', 'N/A', 'unknown', '']) assert.deepEqual(T.splitCodes(x), [], x);
+  assert.deepEqual(T.splitCodes('FJV59 FKB14'), ['FJV59', 'FKB14']); assert.deepEqual(T.splitCodes('9505 / 14971'), ['9505', '14971']); assert.deepEqual(T.splitCodes('HKD43 (Pack #)'), ['HKD43']);
+});
+const R0 = (id, name, toy, col, ser, y, ty = 'm', tp = '', wh = '', base = '') => cat.rowToVariant([id, name, toy, col, ser, y, ty, '', base, tp, wh, '', 'Malaysia']);
+const cars = [
+  R0('c-a1', 'Test Coupe', 'QQA01', 'Metalflake Blue', 'Test Speed', 2024, 'm', 'White stripe', 'PR5', 'QQA00'),
+  R0('c-a2', 'Test Coupe', 'QQA02', 'Blue', 'Test Night', 2025, 'm', 'Yellow flames', '10SP', 'QQA00'),
+  R0('c-a3', 'Test Coupe', 'QQA03', 'Blue', 'Car Culture: Test', 2025, 'p', 'Race livery', 'RR5SP', 'QQA00'),
+  R0('c-a4', 'Test Coupe', 'QQA04', 'Red & White', 'Test Night', 2025, 'm', '', 'PR5', 'QQA00'),
+  R0('c-l1', '2025 Treasure Hunts Series', 'QQA02', 'Blue', 'Test Night', 2025, 'th'),
+  R0('c-s1', 'Shared One', 'QQS01', 'Red', 'Test 5-Pack', 2025), R0('c-s2', 'Shared Two', 'QQS01', 'Blue', 'Test 5-Pack', 2025),
+];
+const ownOf = (v, over = {}, o = {}) => ({ id: 'w' + v.id, vid: v.id, qty: 1, prod: '', snap: St.makeSnap({ ...v, ...over }), ...o });
+await ok('a wiki list page never hides the real car behind its code', () => {
+  cat.indexCatalogue(cars); S.indexOwned([]);
+  assert.equal(cat.cat.castings.get(castKey('2025 Treasure Hunts Series')).kind, 'list');
+  assert.deepEqual(S.castingsForCode('QQA02'), [castKey('Test Coupe')]);
+  S.indexOwned([{ id: 'z', vid: 'c-l1', qty: 1, prod: '', snap: St.makeSnap({ name: '2025 Treasure Hunts Series', cf: 'blue' }) }]);
+  assert.equal(S.castingsForCode('QQA02').length, 2, 'a car once saved under the list name is still found');
+});
+await ok('shared code: no BUY while one of its cars is owned', () => {
+  S.indexOwned([]); assert.equal(S.codeVerdict('QQS01').level, 'green'); assert.equal(S.codeVerdict('QQA01'), null, 'one car: the normal verdict');
+  S.indexOwned([ownOf(cars[6])]);
+  const g = S.codeVerdict('QQS01'); assert.equal(g.level, 'amber'); assert.equal(g.owned, 1); assert.equal(g.total, 2);
+  assert.equal(g.cars[0].name, 'Shared Two', 'owned cars come first');
+});
+await ok('a picked car stays the picked one, whatever its place in the list', () => {
+  const many = Array.from({ length: 9 }, (_, i) => R0('c-m' + i, 'Multi ' + i, 'QQM01', 'Red', 'Test 9-Pack', 2025));
+  cat.indexCatalogue(many); S.indexOwned([]);
+  const k = castKey('Multi 8'); assert.ok(S.findCars('QQM01', k).some((c) => c.key === k)); assert.ok(S.findCars('multi', k).some((c) => c.key === k));
+  cat.indexCatalogue(cars);
+});
+
+console.log('same colour, other graphics');
+await ok('same version red; other graphics or other line amber', () => {
+  S.indexOwned([ownOf(cars[0])]); const k = cars[0].k;
+  assert.equal(S.verdict(k, { vid: 'c-a1', cf: 'blue' }).reason, 'variant');
+  let v = S.verdict(k, { vid: 'c-a2', cf: 'blue' }); assert.equal(v.level, 'amber'); assert.equal(v.reason, 'otherDeco');
+  v = S.verdict(k, { vid: 'c-a3', cf: 'blue' }); assert.equal(v.level, 'amber'); assert.equal(v.reason, 'otherLine');
+  v = S.verdict(k, { cf: 'blue' }); assert.equal(v.level, 'amber'); assert.equal(v.reason, 'pickVersion', 'colour alone cannot decide between three designs');
+  assert.equal(S.verdict(k, { vid: 'c-a2', cf: 'blue', mode: 'model' }).level, 'red', 'the stricter option still wins');
+});
+await ok('same graphics sold in another series is a duplicate', () => {
+  const twin = R0('c-a9', 'Test Coupe', 'QQA09', 'Blue', 'Test Reissue', 2026, 'm', 'White Stripe', 'PR5', 'QQA00');
+  cat.indexCatalogue([...cars, twin]); S.indexOwned([ownOf(cars[0])]);
+  assert.equal(S.verdict(cars[0].k, { vid: 'c-a9', cf: 'blue' }).level, 'red'); cat.indexCatalogue(cars);
+});
+
+console.log('photo of a base / mistyped codes');
+await ok('copyright year, mould number and batch are not card codes', () => {
+  const r = S.parseOcrText('© 2019 MATTEL\nQQA00\n1186 MJ,1,NL\nU48N'); assert.deepEqual(r.codes.filter((c) => /^\d+$/.test(c)), []); assert.equal(r.batch, 'U48N');
+  assert.ok(S.isBatch('B30') && !S.isBatch('O12') && !S.isBatch('U77'));
+});
+await ok('name and code together find the car through reading errors; an unsure photo asks', () => {
+  const old = R0('c-o1', 'Old Rescue', '2019', 'Red', 'Mainline', 1979); const hw = R0('c-o2', 'Hot Wheels id', 'QQH01', 'Red', 'X', 2019);
+  cat.indexCatalogue([...cars, old, hw]); S.indexOwned([]);
+  let h = S.matchOcr('TEST COUPE\n© 2019 MATTEL\nQQA00\nHOT WHEELS\nMADE IN MALAYSIA\n1186 MJ,1,NL'); assert.equal(h[0].name, 'Test Coupe'); assert.ok(h[0].sure);
+  h = S.matchOcr('TESI COUPF\n© 2OI9 MATTEL\nQQAO0\nMADE IN MALAYSIA'); assert.equal(h[0].name, 'Test Coupe');
+  h = S.matchOcr('QQS01'); assert.equal(h.length, 2); assert.ok(!h[0].sure, 'two cars carry the code');
+  assert.equal(S.matchOcr('HOT WHEELS MADE IN MALAYSIA 2019').length, 0, 'text found on every base names no car');
+});
+await ok('did you mean: only for unknown codes, never as a result', () => {
+  assert.equal(S.nearCodes('QQAO1')[0].code, 'QQA01'); assert.equal(S.searchCastings('QQAO1').length, 0); assert.equal(S.nearCodes('QQA01').length, 0); assert.equal(S.nearCodes('Test Coupe').length, 0);
+});
+
+console.log('backup and restore (nothing may be lost)');
+const db = await L('/src/db.js'); const Bk = await L('/src/backup.js'); const fs = await import('node:fs');
+globalThis.localStorage = globalThis.localStorage || { getItem: () => null, setItem() {} };
+const fx = () => JSON.parse(fs.readFileSync('scripts/fixtures/collection-v1.json', 'utf8'));
+const inDb = (pid) => db.getAllBy('owned', 'pid', pid);
+await ok('old backup restores every car, quantity, photo and note, plus wishlist into a profile already set up', async () => {
+  await St.initStore(); St.S.profile.onboarded = true; St.S.profile.wish = [{ key: 'mine', name: 'Mine', cf: '' }]; St.S.profile.theme = 'show';
+  const r = await Bk.restore(fx()); assert.equal(r.n, 3);
+  const got = await inDb(St.S.profile.id); assert.equal(got.length, 3); assert.equal(got.reduce((a, o) => a + o.qty, 0), 4);
+  for (const o of fx().owned) { const g = got.find((x) => x.id === o.id); for (const f of ['qty', 'prod', 'loc', 'st', 'note', 'photo', 'vid']) assert.equal(g[f], o[f], f); for (const f of ['name', 'cf', 'col', 'toy', 'base', 'ser', 'tp']) assert.equal(g.snap[f], o.snap[f], f); }
+  assert.deepEqual(St.S.profile.wish.map((w) => w.key).sort(), ['mine', 'testroadster']); assert.equal(St.S.profile.theme, 'show', 'look is kept'); assert.equal(St.S.profile.opts.carded, true);
+  await Bk.restore(fx()); assert.equal(St.S.profile.wish.length, 2, 'restoring twice adds nothing twice'); assert.equal((await inDb(St.S.profile.id)).length, 3);
+});
+await ok('the same backup in a second profile leaves the first one untouched', async () => {
+  const first = St.S.profile.id; const p2 = await St.createProfile('second'); await St.switchProfile(p2.id);
+  await Bk.restore(fx()); assert.equal((await inDb(p2.id)).length, 3); assert.equal((await inDb(first)).length, 3, 'first profile kept its cars');
+  await St.switchProfile(first);
+});
+await ok('a failed or broken restore changes nothing', async () => {
+  const pid = St.S.profile.id; const before = JSON.stringify(await inDb(pid));
+  const bad = fx(); bad.owned[1].snap = {}; await assert.rejects(() => Bk.restore(bad)); assert.equal(JSON.stringify(await inDb(pid)), before);
+  await assert.rejects(() => db.replaceOwned(pid, [{ id: 'ok', pid }, { id: 'x', pid, f: () => 0 }])); // cannot be stored: interrupted halfway
+  assert.equal(JSON.stringify(await inDb(pid)), before, 'interrupted write rolled back');
+});
+await ok('new backup carries learned codes and notes, and loads back', async () => {
+  await cat.learnCode('QQC00', 'testtruck'); const b = JSON.parse(JSON.stringify(Bk.buildBackup()));
+  assert.ok(b.codes.some((c) => c.code === 'QQC00')); await cat.forgetCode('QQC00', 'testtruck'); await Bk.restore(b); assert.ok(cat.cat.learned.get('QQC00').includes('testtruck'));
+});
+
+console.log('the real catalogue');
+await ok('own a car, type any of its codes: never BUY', () => {
+  const man = JSON.parse(fs.readFileSync('data/manifest.json', 'utf8'));
+  const all = man.shards.flatMap((x) => JSON.parse(fs.readFileSync('data/' + x.file, 'utf8')).rows).map(cat.rowToVariant); cat.indexCatalogue(all); S.indexOwned([]);
+  let checked = 0; const seen = new Set();
+  for (const v of all) {
+    if (v.y < 2015 || !v.cf || cat.cat.castings.get(v.k).kind === 'list') continue;
+    for (const c of T.splitCodes(v.toy)) {
+      if (seen.has(c + v.k)) continue; seen.add(c + v.k); checked++;
+      S.indexOwned([ownOf(v)]);
+      const g = S.codeVerdict(c); const level = g ? g.level : S.verdict(S.castingsForCode(c)[0], { cf: v.cf }).level;
+      assert.notEqual(level, 'green', `${c} ${v.name}`);
+    }
+  }
+  assert.ok(checked > 5000, 'checked ' + checked); S.indexOwned([]);
+});
 await server.close();
 console.log(process.exitCode ? 'FAILED' : `all ${n} logic tests passed`);

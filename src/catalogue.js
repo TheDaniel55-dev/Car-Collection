@@ -1,7 +1,7 @@
 // In-memory catalogue (loaded from IndexedDB) + sync with the published dataset.
-import { norm, castKey, codeKey, splitAlt } from '../shared/text.js';
+import { norm, castKey, codeKey, splitAlt, splitCodes } from '../shared/text.js';
 import { brandOf } from '../shared/brands.js';
-import { colorFamily } from '../shared/colors.js';
+import { colorFamilies } from '../shared/colors.js';
 import * as db from './db.js';
 
 // Compact row layout used inside data shards (see docs/DATA-FORMAT.md)
@@ -13,6 +13,12 @@ export const cat = {
   castings: new Map(), codeList: [], learned: new Map(), manifest: null, seed: false,
 };
 
+/** Colour family (and the second one of a two-tone car). Worked out again on every load, so a better colour rule also fixes rows installed earlier. */
+function paint(v) { const f = colorFamilies(v.col); v.cf = f[0] || ''; v.cf2 = f[1] || ''; }
+
+/** Wiki list pages ("2024 Treasure Hunts Series", "Hot Wheels Classics") were stored as if they were cars. */
+const LISTY = /(?<!black )\bseries(?: \d+)?$|\b(\d+-packs?|collection|convention|nationals|character cars|pull-?backs|mystery models|multipack|1:\d+|assortment)\b/i;
+
 export function rowToVariant(r) {
   const v = {};
   FIELDS.forEach((f, i) => { v[f] = r[i] ?? ''; });
@@ -20,35 +26,38 @@ export function rowToVariant(r) {
   v.cy = Number(v.cy) || 0;
   const sp = splitAlt(v.name); if (sp.alt) { v.name = sp.name; v.cn = sp.alt; } // "(2nd Color)" is the same model
   v.k = castKey(v.name);
-  v.cf = colorFamily(v.col);
-  v.s = norm(`${v.name} ${v.toy} ${v.base} ${v.ser} ${v.col}`);
+  paint(v);
   return v;
 }
 
 export function indexCatalogue(list) {
   cat.list = list;
   cat.byId = new Map(); cat.byKey = new Map(); cat.byCode = new Map(); cat.castings = new Map();
-  const codes = new Set();
+  const codes = new Set(); const series = new Set();
   for (const v of list) {
     // Rows saved by an older version still carry "(2nd Color)" in the name: fold them into the base model on every load.
     if (!v.cn) { const sp = splitAlt(v.name); if (sp.alt) { v.name = sp.name; v.cn = sp.alt; } }
     v.k = castKey(v.name);
+    paint(v);
     cat.byId.set(v.id, v);
     (cat.byKey.get(v.k) || cat.byKey.set(v.k, []).get(v.k)).push(v);
     for (const raw of [v.toy, v.base]) {
-      const c = codeKey(raw);
-      if (c.length >= 4) {
+      for (const c of splitCodes(raw)) {
         codes.add(c);
         const a = cat.byCode.get(c) || cat.byCode.set(c, new Set()).get(c);
         a.add(v.k);
       }
     }
+    if (v.ser) series.add(norm(v.ser));
     let c = cat.castings.get(v.k);
-    if (!c) { c = { key: v.k, name: v.name, n: norm(v.name), brand: brandOf(v.name), count: 0, y0: 9999, y1: 0, bases: new Set(), from: 'cat' }; cat.castings.set(v.k, c); }
+    if (!c) { c = { key: v.k, name: v.name, n: norm(v.name), brand: brandOf(v.name), count: 0, y0: 9999, y1: 0, bases: new Set(), from: 'cat', kind: 'car', onlyPages: true }; cat.castings.set(v.k, c); }
     c.count++;
+    if (!String(v.id).startsWith('c-')) c.onlyPages = false;
     if (v.y) { c.y0 = Math.min(c.y0, v.y); c.y1 = Math.max(c.y1, v.y); }
-    if (v.base) c.bases.add(codeKey(v.base));
+    for (const b of splitCodes(v.base)) c.bases.add(b);
   }
+  // Only marked, never removed: a car already saved under such a name must still be found.
+  for (const c of cat.castings.values()) if (c.onlyPages && (LISTY.test(c.name) || series.has(c.n))) c.kind = 'list';
   cat.codeList = [...codes];
 }
 
@@ -90,6 +99,16 @@ async function fetchJSON(url, opts) {
   return r.json();
 }
 
+/** Old database files stay in the browser cache under their old hash; drop the ones the new manifest no longer names. */
+async function pruneDataCache(man) {
+  try {
+    if (typeof caches === 'undefined') return;
+    const keep = new Set(man.shards.map((s) => new URL(`data/${s.file}?h=${s.hash}`, document.baseURI).href));
+    const c = await caches.open('cc-data');
+    for (const r of await c.keys()) if (r.url.includes('?h=') && !keep.has(r.url)) await c.delete(r);
+  } catch { /* the cache is only a convenience */ }
+}
+
 /**
  * Compare the local dataset with the published one and download only changed shards.
  * onProgress({done, total, bytes, totalBytes, pct, etaSec, shard})
@@ -122,6 +141,7 @@ export async function syncCatalogue({ onProgress } = {}) {
   await db.setMeta('installed', installed);
   await db.setMeta('manifest', man);
   await db.setMeta('checked', Date.now());
+  await pruneDataCache(man);
   await loadCatalogue();
   return { status: 'updated', manifest: man, added: Math.max(0, cat.list.length - before), first: before === 0 };
 }

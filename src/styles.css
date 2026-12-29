@@ -174,3 +174,10 @@ details.more[open]>summary{margin-bottom:10px}
 .card.row.vopt>.g>b{white-space:normal;overflow:visible;text-overflow:clip}
 .verline{margin:0;font-size:1.15rem}
 .news{margin:0;padding-left:1.1rem;display:flex;flex-direction:column;gap:6px}
+
+/* exact version picker: colour name first, then what tells the versions apart (graphics wrap, never cut) */
+.vrow{align-items:flex-start}.card.row.vrow>.g>b{white-space:normal}.vrow .deco{white-space:normal;overflow:visible;margin-top:2px;color:var(--tx)}
+.vrow.sel{border-color:var(--ac);border-width:2px}
+.vpick,.vdetail{display:flex;flex-direction:column;gap:8px}.vpick p{margin:0}
+.ownl{margin:0 0 8px;padding-left:18px;font-size:.88rem}
+#chk-res{display:flex;flex-direction:column;gap:10px}

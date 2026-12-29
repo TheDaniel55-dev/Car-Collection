@@ -135,6 +135,28 @@ for k,e,r in [
 ('news.ok','Got it','Am înțeles'),
 ]: a(k,e,r)
 a('update.available','Update available','Actualizare disponibilă'); a('update.reload','Reload','Reîncarcă')
+for k,e,r in [
+('vp.title','Which version is it?','Ce versiune este?'),
+('vp.colours','Colours that exist for this car','Culorile în care există mașina'),
+('vp.all','{n} versions in the database. Pick a colour to narrow them down.','{n} versiuni în baza de date. Alege o culoare ca să rămână mai puține.'),
+('vp.inColour','{n} × {c}. If there are several, compare the graphics and wheels.','{n} × {c}. Dacă sunt mai multe, compară desenele și roțile.'),
+('vp.more','+{n} more versions','+{n} versiuni în plus'),
+('vp.stock','Other colour (not in the list)','Altă culoare (nu e în listă)'),
+('vp.unknown','unknown','necunoscut'),
+('near.title','Did you mean one of these codes?','Ai vrut să scrii unul dintre codurile astea?'),
+('near.help','The code you typed is not in the database, but these are one easy mistake away.','Codul scris nu e în baza de date, dar acestea diferă printr-o confuzie ușoară.'),
+('ocr.which','Which car is it?','Care mașină este?'),
+('ocr.whichHelp','The photo fits several cars. Pick the one in your hand.','Poza se potrivește cu mai multe mașini. Alege-o pe cea din mână.'),
+('v.group.owned','You own {n} of the {m} cars that carry this code.','Ai {n} din cele {m} mașini cu acest cod.'),
+('v.group.none','You own none of the {m} cars that carry this code.','Nu ai niciuna dintre cele {m} mașini cu acest cod.'),
+('v.group.which','Which one is in your hand?','Care e cea din mână?'),
+('v.group.more','+{n} more. Type the name to find it.','+{n} în plus. Scrie numele ca s-o găsești.'),
+('v.amber.otherLine','You own this colour, but from another line (for example mainline and premium).','Ai culoarea asta, dar din altă linie (de exemplu mainline și premium).'),
+('v.amber.otherDeco','You own this colour, but with other graphics.','Ai culoarea asta, dar cu alt desen.'),
+('v.amber.decoUnknown','You own this colour. The graphics of yours are not recorded, so compare them.','Ai culoarea asta. Desenul de pe a ta nu e salvat, deci compară-le.'),
+('v.amber.pickVersion','You own this colour, and it exists with several graphics. Pick the version below.','Ai culoarea asta, iar ea există cu mai multe desene. Alege versiunea mai jos.'),
+('add.colourFromDb','Filled in from the version you picked. Change it if yours is different.','Completată din versiunea aleasă. Schimb-o dacă a ta e diferită.'),
+]: a(k,e,r)
 en={k:e for k,e,_ in K}; ro={k:r for k,_,r in K}
 for n,d in (('en',en),('ro',ro)): json.dump(d,open(f'src/locales/{n}.json','w'),ensure_ascii=False,indent=1)
 print(len(K))

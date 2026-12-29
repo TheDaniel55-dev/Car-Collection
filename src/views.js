@@ -4,7 +4,8 @@ import { brandOf, CATEGORIES } from '../shared/brands.js';
 import { FAMILIES } from '../shared/colors.js';
 import { t, tl, fmtDate, getLang } from './i18n.js';
 import { cat, syncCatalogue } from './catalogue.js';
-import { own, searchCastings, matchOcr, castingByKey, variantsOf, ownedOf, verdict, sharedCode } from './search.js';
+import { own, findCars, matchOcr, parseOcrText, castingByKey, variantsOf, ownedOf, verdict, codeVerdict } from './search.js';
+import { versionsHTML, versionDetailHTML, familiesOf, nearHTML } from './versions.js';
 import { S, opt, saveProfile, wipeCollection } from './store.js';
 import { progress, seriesGroups } from './series.js';
 import { rarityBreakdown, TIER_COLORS } from './rarity.js';
@@ -36,7 +37,7 @@ function suggestions() {
   const list = [];
   if (brands.size || kws.length) {
     for (const c of cat.castings.values()) {
-      if (own.byKey.has(c.key)) continue;
+      if (own.byKey.has(c.key) || c.kind === 'list') continue;
       let s = 0;
       if (brands.has(c.brand)) s += 2;
       if (kws.some((k) => c.n.includes(k))) s += 2;
@@ -147,7 +148,6 @@ export function checkHTML() {
     <label class="btn s file">📷 ${esc(t('add.scan'))}<input type="file" accept="image/*" class="vh" data-ch="chk-ocr"></label>
   </div>
   ${c.photo ? `<img class="preview sm ${S.shop ? 'hide-shop' : ''}" src="${c.photo}" alt="">` : ''}
-  <div class="fieldlab">${esc(t('chk.colour'))}</div>${palettePicker(c.cf, 'chk-col', t('chk.colour'))}
   ${opt('prod') ? `<div class="${S.shop ? 'hide-shop' : ''}">${field('chk-prod', t('chk.prod'), c.prod, 'class="mono" data-in="chk-prod" autocapitalize="characters" placeholder="U48N"')}</div>` : ''}
   <div id="chk-res">${checkResult()}</div>`;
 }
@@ -180,34 +180,59 @@ function shopScore(pick, vars) {
   <button type="button" class="btn s" data-act="rarity-how">${esc(t('rarity.how'))}</button></div>`;
 }
 
+const carChips = (cars, on) => `<div class="chips wrapc">${cars.map((x) => {
+  const q = ownedOf(x.key).reduce((a, o) => a + o.qty, 0);
+  return `<button type="button" class="pl ${x.key === on ? 'on' : ''}" data-act="chk-pick" data-key="${esc(x.key)}">${q ? '✓ ' : ''}${esc(x.name)}${q > 1 ? ` ×${q}` : ''}</button>`;
+}).join('')}</div>`;
+
+/** The car the Check tab is talking about right now (null while a shared code still needs a choice). */
+function currentCar() {
+  const c = S.chk;
+  if (!c.q.trim() || (!c.pick && codeVerdict(c.q))) return null;
+  const found = findCars(c.q, c.pick);
+  return found.find((x) => x.key === c.pick) || found[0] || null;
+}
+
+const ownedLine = (o) => [o.snap.col || cname(o.snap.cf), o.snap.tp, [o.snap.ser, o.snap.y || ''].filter(Boolean).join(' ')].filter(Boolean).join(' · ') + (o.qty > 1 ? ` ×${o.qty}` : '');
+
 function checkResult() {
   const c = S.chk;
-  if (!c.q.trim()) return `<p class="mu">${esc(t('chk.hint'))}</p>${recentHTML()}`;
-  const shared = sharedCode(c.q);
-  const found = searchCastings(c.q, Math.max(5, Math.min(30, shared)));
+  if (!c.q.trim()) {
+    // A photo that fits several cars: ask, never guess.
+    if (c.opts?.length) return `<div class="card nf"><b>${esc(t('ocr.which'))}</b><p class="mu">${esc(t('ocr.whichHelp'))}</p>${carChips(c.opts.map(castingByKey).filter(Boolean), null)}</div>`;
+    return `<p class="mu">${esc(t('chk.hint'))}</p>${recentHTML()}`;
+  }
+  const found = findCars(c.q, c.pick);
   if (!found.length) {
-    return `<div class="vd amber"><h2>${esc(t('chk.nf'))}</h2><p>${esc(t('chk.nfText'))}</p><button type="button" class="btn light" data-act="open-add">${esc(t('add.manual'))}</button>
+    return `${nearHTML(c.q, 'chk-code')}<div class="vd amber"><h2>${esc(t('chk.nf'))}</h2><p>${esc(t('chk.nfText'))}</p><button type="button" class="btn light" data-act="open-add">${esc(t('add.manual'))}</button>
     <button type="button" class="btn light" data-act="miss-report" data-q="${esc(c.q.trim())}" data-where="check">${esc(t('miss.report'))}</button></div>`;
+  }
+  const group = codeVerdict(c.q);
+  if (group && !c.pick) {
+    buzz(25);
+    const cars = group.cars.slice(0, 30);
+    return `<div class="vd ${group.level}" role="status" aria-live="polite"><h2>${esc(t('v.title.' + group.level))}</h2><p>${esc(group.owned ? t('v.group.owned', { n: group.owned, m: group.total }) : t('v.group.none', { m: group.total }))}</p></div>
+    <div class="card"><b>${esc(t('v.group.which'))}</b>${carChips(cars, null)}${group.total > cars.length ? `<p class="mu">${esc(t('v.group.more', { n: group.total - cars.length }))}</p>` : ''}</div>`;
   }
   const pick = found.find((x) => x.key === c.pick) || found[0];
   const v = verdict(pick.key, { cf: c.cf, ser: c.ser, prod: c.prod, vid: c.vid, mode: opt('dup') });
-  const level = v.level === 'red' ? 'red' : v.level === 'amber' ? 'amber' : 'green';
+  const { level } = v;
   const vars = variantsOf(pick.key);
   const own1 = ownedOf(pick.key);
-  const nOwnVars = new Set(own1.map((o) => o.vid || o.id)).size;
+  const chosen = c.vid && cat.byId.get(c.vid);
   const msg = t(`v.${v.level}.${v.reason}`, { c: cname(c.cf), cols: v.cols.map(cname).join(', ') });
   if (level === 'red') buzz([60, 40, 60]); else buzz(25);
-  return `${found.length > 1 ? `${shared > 1 ? `<p class="small">${esc(t('chk.sharedCode', { n: shared }))}</p>` : ''}<div class="chips wrapc">${found.map((x) => {
-    const q = ownedOf(x.key).reduce((a, o) => a + o.qty, 0);
-    return `<button type="button" class="pl ${x.key === pick.key ? 'on' : ''}" data-act="chk-pick" data-key="${esc(x.key)}">${q ? '✓ ' : ''}${esc(x.name)}${q > 1 ? ` ×${q}` : ''}</button>`;
-  }).join('')}</div>` : ''}
+  const stockOpen = !vars.length || (c.cf && !familiesOf(pick.key).some(([f]) => f === c.cf));
+  return `${found.length > 1 ? `${group ? `<p class="small">${esc(t('chk.sharedCode', { n: group.total }))}</p>` : ''}${carChips(found, pick.key)}` : ''}
   <div class="vd ${level}" role="status" aria-live="polite"><h2>${esc(t('v.title.' + level))}</h2><p>${esc(msg)}${v.sameProd ? ' ' + esc(t('v.sameProd')) : ''}</p>
   <div class="row wrap"><b>${esc(pick.name)}</b>${[...pick.bases].slice(0, 1).map((b) => `<span class="chip mono">${esc(b)}</span>`).join('')}</div>
-  ${vars.length ? `<p class="small">${esc(t('chk.variants', { n: vars.length, m: own1.length ? Math.min(vars.length, nOwnVars) : 0 }))}</p><div class="sw tight">${vars.slice(0, 48).map((x) => `<button type="button" class="dot lg ${own.byVid.has(x.id) ? 'own' : ''}" style="background:${x.cf ? `var(--c-${x.cf})` : 'transparent'}" data-act="chk-variant" data-id="${esc(x.id)}" title="${esc([x.col, x.ser, x.y].filter(Boolean).join(' · '))}" aria-label="${esc([x.col, x.ser, x.y].filter(Boolean).join(' · '))}"></button>`).join('')}</div>` : ''}
-  ${shopScore(pick, vars)}
-  ${own1.length ? `<p class="small">${esc(t('chk.youHave'))}: ${own1.map((o) => `${o.snap.col || cname(o.snap.cf)}${o.qty > 1 ? ' ×' + o.qty : ''}`).join(', ')}</p>` : ''}
+  ${own1.length ? `<p class="small">${esc(t('chk.youHave'))}:</p><ul class="ownl">${own1.slice(0, 8).map((o) => `<li>${esc(ownedLine(o))}</li>`).join('')}</ul>` : ''}
   <div class="row wrap"><button type="button" class="btn light" data-act="chk-add">${esc(level === 'red' ? t('chk.addAnyway') : t('add.title'))}</button>
-  <button type="button" class="btn light" data-act="wish-add" data-key="${esc(pick.key)}" data-name="${esc(pick.name)}" data-cf="${esc(c.cf || '')}">${isWished(pick.key, c.cf) ? '♥ ' + esc(t('wish.in')) : '♡ ' + esc(t('wish.add'))}</button></div></div>`;
+  <button type="button" class="btn light" data-act="wish-add" data-key="${esc(pick.key)}" data-name="${esc(pick.name)}" data-cf="${esc(c.cf || '')}">${isWished(pick.key, c.cf) ? '♥ ' + esc(t('wish.in')) : '♡ ' + esc(t('wish.add'))}</button></div></div>
+  ${chosen ? versionDetailHTML(chosen) : ''}
+  <div class="card vpick"><b>${esc(t(vars.length ? 'vp.title' : 'chk.colour'))}</b>${versionsHTML({ key: pick.key, cf: c.cf, vid: c.vid, q: c.q, act: 'chk-variant', famAct: 'chk-col' })}
+  <details class="more" ${stockOpen ? 'open' : ''}><summary>${esc(t('vp.stock'))}</summary>${palettePicker(c.cf, 'chk-col', t('vp.stock'), true)}</details></div>
+  <div class="card">${shopScore(pick, vars)}</div>`;
 }
 
 acts['th-guide'] = () => {
@@ -222,7 +247,7 @@ function recentHTML() {
 }
 chs['chk-q'] = async (el) => {
   const q = el.value.trim(); if (q.length < 3) return;
-  const pick = searchCastings(q, 5).find((x) => x.key === S.chk.pick) || searchCastings(q, 1)[0];
+  const pick = currentCar();
   if (!pick) return;
   const rec = (S.profile.recent || []).filter((r) => !(r.key === pick.key && (r.cf || '') === (S.chk.cf || '')));
   rec.unshift({ key: pick.key, name: pick.name, cf: S.chk.cf || '', ts: Date.now() });
@@ -233,17 +258,25 @@ acts['chk-recent'] = (el) => { Object.assign(S.chk, { q: el.dataset.name, cf: el
 acts['chk-recent-clear'] = async () => { S.profile.recent = []; await saveProfile(); hooks.refresh(); };
 
 const redoCheck = () => { const r = $('#chk-res'); if (r) r.innerHTML = checkResult(); };
-ins['chk-q'] = (el) => { S.chk.q = el.value; S.chk.pick = null; S.chk.vid = null; S.chk.ser = ''; redoCheck(); };
+ins['chk-q'] = (el) => { Object.assign(S.chk, { q: el.value, pick: null, vid: null, ser: '', cf: '', opts: null }); redoCheck(); };
 ins['chk-prod'] = (el) => { S.chk.prod = el.value; redoCheck(); };
-acts['chk-col'] = (el) => { S.chk.cf = S.chk.cf === el.dataset.v ? '' : el.dataset.v; S.chk.vid = null; S.chk.ser = ''; hooks.refresh(); };
-acts['chk-pick'] = (el) => { S.chk.pick = el.dataset.key; S.chk.vid = null; redoCheck(); };
+acts['chk-col'] = (el) => { S.chk.cf = S.chk.cf === el.dataset.v ? '' : el.dataset.v; S.chk.vid = null; S.chk.ser = ''; redoCheck(); };
+acts['chk-pick'] = (el) => {
+  const key = el.dataset.key; const c = S.chk;
+  if (!c.q.trim()) { c.q = castingByKey(key)?.name || ''; const i = $('#chk-q'); if (i) i.value = c.q; }
+  Object.assign(c, { pick: key, vid: null, ser: '', cf: '', opts: null }); redoCheck();
+};
+acts['chk-code'] = (el) => { Object.assign(S.chk, { q: el.dataset.code, pick: null, vid: null, ser: '', cf: '', opts: null }); hooks.refresh(); };
 acts['chk-variant'] = (el) => {
   const v = cat.byId.get(el.dataset.id); if (!v) return;
-  if (v.cf) S.chk.cf = v.cf; S.chk.ser = v.ser; S.chk.vid = v.id; hooks.refresh();
+  if (S.chk.vid === v.id) Object.assign(S.chk, { vid: null, ser: '' });
+  else Object.assign(S.chk, { cf: v.cf || S.chk.cf, ser: v.ser, vid: v.id });
+  redoCheck();
+  $('#chk-res')?.scrollIntoView({ block: 'start' }); // the verdict and the details are above the list
 };
 acts['chk-add'] = () => {
-  const found = searchCastings(S.chk.q, 5); const pick = found.find((x) => x.key === S.chk.pick) || found[0];
-  openAdd({ key: pick?.key, cf: S.chk.cf, q: S.chk.q });
+  // Exactly the car (and version) on the screen, whatever its place in the list.
+  openAdd({ key: currentCar()?.key, cf: S.chk.cf, q: S.chk.q, vid: S.chk.vid, prod: S.chk.prod });
 };
 /* ---------- matching hand-added cars to the catalogue ---------- */
 let rmList = [];
@@ -310,8 +343,12 @@ chs['chk-ocr'] = async (el) => {
     const r = await readPhoto(f, 'high');
     const text = await recognize(r.canvas, (m) => { if (m.status === 'recognizing text') toast(t('ocr.reading', { p: Math.round((m.progress || 0) * 100) }), 8000); });
     const hits = matchOcr(text);
+    const { batch } = parseOcrText(text);
+    if (batch) S.chk.prod = batch;
     if (!hits.length) { toast(t('ocr.nomatch'), 4000); return; }
-    S.chk.q = hits[0].name; S.chk.pick = hits[0].key; toast(t('ocr.done')); hooks.refresh();
+    if (hits[0].sure) Object.assign(S.chk, { q: hits[0].name, pick: hits[0].key, vid: null, ser: '', cf: '', opts: null });
+    else Object.assign(S.chk, { q: '', pick: null, vid: null, ser: '', cf: '', opts: hits.slice(0, 4).map((h) => h.key) });
+    toast(t('ocr.done')); hooks.refresh();
   } catch { toast(t('ocr.unavailable'), 4000); }
 };
 
@@ -382,11 +419,11 @@ export function statsHTML() {
   <div class="stats">${[[t('stats.cars'), cars], [t('stats.models'), own.byKey.size], third].map(([l, n]) => `<div class="stat"><b>${n}</b><span>${esc(l)}</span></div>`).join('')}</div>
   ${dupes ? `<p class="warn">⚠ ${esc(t('stats.dupes', { n: dupes }))}</p><div class="card"><h3>${esc(t('stats.dupList'))}</h3>${list.filter((o) => o.qty > 1).sort((a, b) => b.qty - a.qty).slice(0, 30).map((o) => `<button type="button" class="row linkrow pad" data-act="open-car" data-id="${o.id}">${dot(o.snap.cf)}<span class="g">${esc(o.snap.name)} <span class="mu">${esc(o.snap.col || cname(o.snap.cf))}</span></span><b>×${o.qty}</b></button>`).join('')}</div>` : ''}
   ${mineHTML()}
-  <div class="card row"><div class="g"><div class="mu">${esc(t('stats.rarity'))} <span class="chip">${esc(t('rarity.estimate'))}</span></div><div class="bignum">${avg}</div></div><button type="button" class="pl" data-act="rarity-how" aria-label="${esc(t('rarity.how'))}">?</button></div>
+  <div class="card row"><div class="g"><div class="mu">${esc(t('stats.rarity'))} <span class="chip">${esc(t('rarity.est'))}</span></div><div class="bignum">${avg}</div></div><button type="button" class="pl" data-act="rarity-how" aria-label="${esc(t('rarity.how'))}">?</button></div>
   <div class="card"><h3>${esc(t('stats.rarest'))}</h3>${top.map(({ o, r }) => `<button type="button" class="row linkrow pad" data-act="open-car" data-id="${o.id}">${dot(o.snap.cf)}<span class="g">${esc(o.snap.name)}</span>${pill(o.snap)}</button>`).join('') || `<p class="mu">${esc(t('stats.nodata'))}</p>`}</div>
   <div class="card"><h3>${esc(t('stats.byTier'))}</h3>${bars(tiers)}</div>
   <div class="card"><h3>${esc(t('stats.byBrand'))}</h3>${bars(tally((o) => brandOf(o.snap.name)))}</div>
-  <div class="card"><h3>${esc(t('stats.byColour'))}</h3>${bars(tally((o) => o.snap.cf), null).replace(/<span class="lab">/g, '<span class="lab">')}</div>
+  <div class="card"><h3>${esc(t('stats.byColour'))}</h3>${bars(tally((o) => (o.snap.cf ? cname(o.snap.cf) : '')))}</div>
   <div class="card"><h3>${esc(t('stats.byCountry'))}</h3>${bars(tally((o) => o.snap.made))}</div>
   <div class="card"><h3>${esc(t('stats.byDecade'))}</h3>${bars(dec)}</div>`;
 }
@@ -430,7 +467,7 @@ export function settingsHTML() {
     <div class="fieldlab">${esc(t('ob.dup'))}</div>${seg('dup', [['exact', t('dup.exact')], ['model', t('dup.model')]], p.opts.dup, 'set-dup')}
     <div class="fieldlab">${esc(t('opt.photo'))}</div>${seg('photo', [['low', t('photo.low')], ['medium', t('photo.medium')], ['high', t('photo.high')]], p.opts.photo, 'set-photo')}</div>
   <div class="card"><h3>${esc(t('set.db'))}</h3>
-    <p class="mu">${man ? esc(t('db.info', { v: man.version, d: fmtDate(man.built), a: age, n: cat.list.length, c: cat.castings.size })) : esc(t('db.none'))}</p>
+    <p class="mu">${man ? esc(t('db.info', { v: man.version, d: fmtDate(man.built), a: age, n: cat.list.length, c: [...cat.castings.values()].filter((x) => x.kind !== 'list').length })) : esc(t('db.none'))}</p>
     ${cat.seed ? `<p class="warn">${esc(t('db.seed'))}</p>` : ''}
     <div id="db-bar" class="progbar" hidden><i id="db-fill"></i></div><p id="db-msg" class="mu"></p>
     <button type="button" class="btn s" data-act="db-update">${esc(t('db.check'))}</button></div>

@@ -1,24 +1,15 @@
 # To do
 
-## 1. Run the dataset once over every year (1968 → today)
+## 1. Colour coverage
 
-**Why it is not done yet:** colours, wheels and country live only on each casting's own page
-(the "Versions" table). The yearly "List of YYYY Hot Wheels" pages have no colour column at all,
-which is why the first dataset had colours on roughly 6% of rows. Phase 2 of the pipeline reads
-the casting pages, but at one request per second it costs real time:
+Done: the database of 3 Dec 2026 has a colour on 95.9% of its rows, old years included.
+The `castings-from` setting only decides which yearly pages are followed for links.
 
-| Range | Casting pages | Run time |
-|---|---|---|
-| 2010 → today (current setting) | ~1,500 casting + ~1,200 series | ~1.5–2 h |
-| 1968 → today | ~5,000 casting + ~2,200 series | ~3–4 h |
+## 1b. How the wiki is read (open question, 29 Dec 2026)
 
-**What is set now:** scheduled monthly runs use `--castings-from 2010`, so cars released before
-2010 keep their name, card code, series and number, but have no colour.
-
-**How to do the full run:** Actions → *Refresh database* → *Run workflow*, set
-**castings_from** to `1968`. It fits inside the job's time limit (currently 330 minutes).
-Afterwards, leave the monthly schedule on 2010 — a full crawl every month is wasteful, because
-old pages rarely change.
+The text is CC BY-SA, but Fandom's Terms of Use are quoted as forbidding automated access without written
+permission. Fandom publishes a database dump of the whole wiki on `Special:Statistics`. The robot should move
+to that dump. See the project plan.
 
 ## 2. Speed up repeat runs
 

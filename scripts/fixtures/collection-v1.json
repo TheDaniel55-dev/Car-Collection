@@ -1,0 +1,13 @@
+{
+ "_comment": "Invented collection in the format the app wrote before 29 Dec 2026. Used to prove that updates and restores lose nothing.",
+ "app": "car-collection", "v": 1, "kind": "backup", "created": "2026-11-12T10:00:00.000Z",
+ "profile": { "id": "old-profile", "name": "Test", "lang": "ro", "theme": "neon", "mode": "sys", "onboarded": true, "created": 1,
+  "opts": { "prod": true, "carded": true, "auto": false, "dup": "exact", "photo": "low" },
+  "prefs": { "cats": ["jdm"], "brands": ["Toyota"], "eras": [], "how": "both", "goal": "series", "count": "", "buy": [], "lines": [] },
+  "wish": [{ "key": "testroadster", "name": "Test Roadster", "cf": "red", "ts": 1 }], "recent": [] },
+ "owned": [
+  { "id": "fx-linked", "pid": "old-profile", "vid": "t1", "qty": 2, "prod": "U48N", "loc": "Shelf 1", "st": "carded", "note": "first", "photo": "", "added": 1, "snap": { "name": "Test Coupe", "key": "testcoupe", "col": "Blue", "cf": "blue", "ser": "Test Series", "y": 2024, "cy": 0, "toy": "QQA01", "base": "QQA00", "num": "1/5", "ty": "m", "made": "Malaysia", "tp": "White stripe", "wh": "PR5", "alt": "" } },
+  { "id": "fx-broken-vid", "pid": "old-profile", "vid": "gone-id", "qty": 1, "prod": "", "loc": "", "st": "loose", "note": "", "photo": "data:image/png;base64,iVBORw0KGgo=", "added": 2, "snap": { "name": "Test Wagon", "key": "testwagon", "col": "", "cf": "green", "ser": "Old Series", "y": 2020, "cy": 0, "toy": "QQB01", "base": "", "num": "", "ty": "m", "made": "", "tp": "", "wh": "", "alt": "" } },
+  { "id": "fx-by-hand", "pid": "old-profile", "vid": null, "qty": 1, "prod": "", "loc": "Box", "st": "loose", "note": "by hand", "photo": "", "added": 3, "snap": { "name": "Test Truck", "key": "testtruck", "col": "", "cf": "black", "ser": "", "y": 0, "cy": 0, "toy": "", "base": "QQC00", "num": "", "ty": "m", "made": "", "tp": "", "wh": "", "alt": "" } }
+ ]
+}

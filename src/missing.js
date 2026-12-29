@@ -19,6 +19,14 @@ export async function addMissing(q, extra = {}) {
   return true;
 }
 
+/** Add the notes from a backup to the ones already on this phone. */
+export async function mergeMissing(more) {
+  const have = new Set(list.map((x) => x.q.toLowerCase()));
+  for (const m of more) if (m?.q && !have.has(String(m.q).toLowerCase())) { have.add(String(m.q).toLowerCase()); list.push(m); }
+  if (list.length > CAP) list.length = CAP;
+  await db.setMeta('missing', list);
+}
+
 export async function clearMissing() { list = []; await db.setMeta('missing', []); }
 
 /** Plain text, ready to paste into a message. */

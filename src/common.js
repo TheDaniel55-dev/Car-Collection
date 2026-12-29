@@ -6,9 +6,11 @@ import { rarityBreakdown, TIER_COLORS } from './rarity.js';
 
 export const cname = (cf) => (cf ? t(`col.${cf}`) : '—');
 
-export function dot(cf, size = '') {
-  const bg = cf && PALETTE[cf] ? PALETTE[cf] : 'transparent';
-  return `<span class="dot ${size} ${cf ? '' : 'unk'}" style="background:${bg}" title="${esc(cname(cf))}"></span>`;
+/** @param cf2 second colour of a two-tone car: the circle is split in two */
+export function dot(cf, size = '', cf2 = '') {
+  const one = cf && PALETTE[cf] ? PALETTE[cf] : 'transparent';
+  const bg = cf && PALETTE[cf2] ? `linear-gradient(115deg,${one} 50%,${PALETTE[cf2]} 50%)` : one;
+  return `<span class="dot ${size} ${cf ? '' : 'unk'}" style="background:${bg}" title="${esc([cname(cf), cf2 ? cname(cf2) : ''].filter(Boolean).join(' + '))}"></span>`;
 }
 
 export function thumb(o) {

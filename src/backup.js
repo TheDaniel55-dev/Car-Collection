@@ -7,11 +7,15 @@ import { S, uid, makeSnap, reloadOwned, saveProfile } from './store.js';
 import { own } from './search.js';
 import { encryptJSON, decryptJSON } from './crypto.js';
 import { rarity } from './rarity.js';
-import { learnCode } from './catalogue.js';
+import { learnCode, cat } from './catalogue.js';
+import { missingList, mergeMissing } from './missing.js';
+import { skippedIds, mergeSkipped } from './rematch.js';
 
 export function buildBackup() {
   const { pin, ...profile } = S.profile; // the PIN hash never leaves the device
-  return { app: 'car-collection', v: 1, kind: 'backup', created: new Date().toISOString(), profile, owned: own.list };
+  // codes / missing / rematchSkip are optional additions: older backups without them still load.
+  const codes = [...cat.learned].map(([code, keys]) => ({ code, keys }));
+  return { app: 'car-collection', v: 1, kind: 'backup', created: new Date().toISOString(), profile, owned: own.list, codes, missing: missingList(), rematchSkip: skippedIds() };
 }
 
 export async function exportEncrypted(password) { return encryptJSON(buildBackup(), password); }
@@ -60,19 +64,50 @@ function fromPrototype(arr) {
   return { owned: out, skipped };
 }
 
+const wishKey = (w) => `${w.key}|${w.cf || ''}`;
+
+/** Settings that travel with a backup. The active profile keeps its own id, PIN, name, look and language. */
+async function restoreProfile(p) {
+  const cur = S.profile;
+  const wish = [...(cur.wish || [])]; const have = new Set(wish.map(wishKey));
+  for (const w of Array.isArray(p.wish) ? p.wish : []) if (w?.key && !have.has(wishKey(w))) { have.add(wishKey(w)); wish.push(w); }
+  if (!cur.onboarded) {
+    const keep = { id: cur.id, pin: cur.pin, created: cur.created };
+    S.profile = { ...cur, ...p, wish, ...keep };
+    S.profiles = S.profiles.map((x) => (x.id === cur.id ? S.profile : x));
+  } else {
+    cur.wish = wish;
+    cur.prefs = { ...cur.prefs, ...(p.prefs || {}) };
+    cur.opts = { ...cur.opts, ...(p.opts || {}) };
+    if (!cur.recent?.length && Array.isArray(p.recent)) cur.recent = p.recent;
+  }
+  await saveProfile();
+}
+
 /** Restore into the ACTIVE profile (replaces its collection). Returns a summary. */
 export async function restore(data) {
   let owned; let skipped = 0;
+  const full = !Array.isArray(data) && data?.app === 'car-collection' && Array.isArray(data.owned);
   if (Array.isArray(data)) ({ owned, skipped } = fromPrototype(data));
-  else if (data?.app === 'car-collection' && Array.isArray(data.owned)) {
-    owned = data.owned.map((o) => ({ ...o, id: o.id || uid(), pid: S.profile.id, snap: makeSnap({ ...o.snap, ty: o.snap?.ty }) }));
-    if (data.profile && !S.profile.onboarded) {
-      const keep = { id: S.profile.id, pin: S.profile.pin, created: S.profile.created };
-      S.profile = { ...S.profile, ...data.profile, ...keep }; await saveProfile();
-    }
+  else if (full) {
+    if (data.owned.some((o) => !o || typeof o !== 'object' || !String(o.snap?.name || '').trim())) throw new Error('format');
+    // The same backup can be restored into a second profile. A car id is unique in the whole store,
+    // so an id that already belongs to ANOTHER profile gets a new one - otherwise that profile would lose the car.
+    const taken = new Set((await db.getAll('owned')).filter((o) => o.pid !== S.profile.id).map((o) => o.id));
+    const seen = new Set();
+    owned = data.owned.map((o) => {
+      const id = o.id && !taken.has(o.id) && !seen.has(o.id) ? o.id : uid();
+      seen.add(id);
+      return { ...o, id, pid: S.profile.id, qty: Math.max(1, Number(o.qty) || 1), snap: makeSnap({ ...o.snap, ty: o.snap?.ty }) };
+    });
   } else throw new Error('format');
-  await db.deleteOwnedFor(S.profile.id);
-  await db.putMany('owned', owned);
+  await db.replaceOwned(S.profile.id, owned);
+  if (full) {
+    if (data.profile) await restoreProfile(data.profile);
+    for (const c of Array.isArray(data.codes) ? data.codes : []) for (const k of c?.keys || []) await learnCode(c.code, k);
+    if (Array.isArray(data.missing)) await mergeMissing(data.missing);
+    if (Array.isArray(data.rematchSkip)) await mergeSkipped(data.rematchSkip);
+  }
   for (const o of owned) if (o.snap.base) await learnCode(o.snap.base, o.snap.key);
   await reloadOwned();
   return { n: owned.length, skipped };
