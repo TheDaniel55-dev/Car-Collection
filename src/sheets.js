@@ -5,10 +5,11 @@ import { PALETTE, FAMILIES, colorFamily } from '../shared/colors.js';
 import { classifyType } from '../shared/classify.js';
 import { t, tl, setLang, fmtDate } from './i18n.js';
 import { cat, syncCatalogue } from './catalogue.js';
-import { own, searchCastings, matchOcr, ocrGuess, parseOcrText, castingByKey, variantsOf, ownedOf, verdict, sharedCode, castingsForCode } from './search.js';
+import { own, searchCastings, matchOcr, ocrGuess, parseOcrText, castingByKey, variantsOf, ownedOf, verdict, sharedCode, castingsForCode, modelKey } from './search.js';
 import { S, opt, addOwned, saveOwned, removeOwned, makeSnap, saveProfile, switchProfile, createProfile, deleteProfile } from './store.js';
 import { versionsHTML, nearHTML } from './versions.js';
 import { progress } from './series.js';
+import { srcOf } from './refresh.js';
 import { rarityBreakdown, BASE_POINTS, TIER_COLORS, TIERS } from './rarity.js';
 import { addMissing } from './missing.js';
 import { readPhoto } from './photo.js';
@@ -284,7 +285,7 @@ acts['f-save'] = async () => {
     if (A.photo) rec.photo = A.photo;
     await saveOwned(rec); closeSheet(); hooks.refresh(); toast(t('saved')); return;
   }
-  const { merged } = await addOwned({ vid: A.vid, snap, qty: x.qty, prod: x.prod, loc: x.loc, st: x.st, note: x.note, photo: A.photo, separate: !!A.sep });
+  const { merged } = await addOwned({ vid: A.vid, snap, qty: x.qty, prod: x.prod, loc: x.loc, st: x.st, note: x.note, photo: A.photo, separate: !!A.sep, src: A.vid && cat.byId.has(A.vid) ? srcOf(cat.byId.get(A.vid)) : null });
   const wl = S.profile.wish || [];
   const wl2 = wl.filter((x) => !(x.key === snap.key && (!x.cf || x.cf === snap.cf)));
   if (wl2.length !== wl.length) { S.profile.wish = wl2; await saveProfile(); }
@@ -299,10 +300,10 @@ function completedSet() {
 
 /* =============================== CAR DETAIL =============================== */
 function carHTML(o) {
-  const s = o.snap; const sibs = variantsOf(s.key);
+  const s = o.snap; const model = modelKey(o); const sibs = variantsOf(model);
   const r = rarityBreakdown(s);
   const rows = [[t('f.base'), s.base], [t('f.toy'), s.toy], [t('f.alt'), s.alt], [t('f.series'), s.ser], [t('f.year'), s.y || ''], [t('f.castYear'), s.cy ? `© ${s.cy}` : ''], [t('f.made'), s.made], [t('f.prod'), opt('prod') ? o.prod : ''], [t('f.num'), s.num], [t('type'), typeLabel(s.ty)], [t('cmp.deco'), s.tp], [t('cmp.wheels'), s.wh]].filter((x) => x[1]);
-  const mine = ownedOf(s.key).filter((x) => x.id !== o.id);
+  const mine = ownedOf(model).filter((x) => x.id !== o.id);
   return `<div class="hero" id="hero">${o.photo ? `<img src="${o.photo}" alt="" class="heroimg">` : dot(s.cf, 'xl')}</div>
   <h2>${esc(s.name)}</h2>
   <div class="row wrap">${s.base ? `<span class="chip mono">${esc(s.base)}</span>` : ''}${dot(s.cf)}<span class="mu">${esc(s.col || cname(s.cf))}</span>${pill(s)}</div>
@@ -312,7 +313,7 @@ function carHTML(o) {
   <label class="field"><span>${esc(t('f.loc'))}</span><input value="${esc(o.loc)}" data-ch="car-loc" data-id="${o.id}"></label>
   ${opt('carded') ? `<label class="field"><span>${esc(t('f.status'))}</span><select data-ch="car-st" data-id="${o.id}"><option value="loose" ${o.st !== 'carded' ? 'selected' : ''}>${esc(t('loose'))}</option><option value="carded" ${o.st === 'carded' ? 'selected' : ''}>${esc(t('carded'))}</option></select></label>` : ''}
   ${o.note ? `<p class="mu">${esc(o.note)}</p>` : ''}
-  ${sibs.length ? `<p class="mu">${esc(t('car.variants', { n: sibs.length, m: new Set(own.byKey.get(s.key)?.map((x) => x.vid).filter(Boolean)).size }))}</p><div class="sw">${sibs.slice(0, 60).map((v) => `<span class="dot lg" title="${esc(v.col)}" style="background:${PALETTE[v.cf] || 'transparent'};opacity:${own.byVid.has(v.id) ? 1 : 0.25}"></span>`).join('')}</div>` : ''}
+  ${sibs.length ? `<p class="mu">${esc(t('car.variants', { n: sibs.length, m: new Set(ownedOf(model).map((x) => x.vid).filter(Boolean)).size }))}</p><div class="sw">${sibs.slice(0, 60).map((v) => `<span class="dot lg" title="${esc(v.col)}" style="background:${PALETTE[v.cf] || 'transparent'};opacity:${own.byVid.has(v.id) ? 1 : 0.25}"></span>`).join('')}</div>` : ''}
   ${mine.length ? `<p class="mu">${esc(t('car.otherOwned'))}: ${mine.map((x) => esc(x.snap.col || cname(x.snap.cf))).join(', ')}</p>` : ''}
   <div class="row wrap"><button type="button" class="btn s" data-act="rarity-how" data-id="${o.id}">${esc(t('rarity.how'))}</button><button type="button" class="btn s" data-act="car-edit" data-id="${o.id}">${esc(t('edit'))}</button></div>
   <button type="button" class="btn danger" data-act="car-del" data-id="${o.id}">${esc(t('car.remove'))}</button>`;

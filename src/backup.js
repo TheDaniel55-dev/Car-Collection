@@ -7,15 +7,16 @@ import { S, uid, makeSnap, reloadOwned, saveProfile } from './store.js';
 import { own } from './search.js';
 import { encryptJSON, decryptJSON } from './crypto.js';
 import { rarity } from './rarity.js';
-import { learnCode, cat } from './catalogue.js';
+import { forgetSeen } from './refresh.js';
+import { learnCode, mergeFixes, cat } from './catalogue.js';
 import { missingList, mergeMissing } from './missing.js';
 import { skippedIds, mergeSkipped } from './rematch.js';
 
 export function buildBackup() {
   const { pin, ...profile } = S.profile; // the PIN hash never leaves the device
-  // codes / missing / rematchSkip are optional additions: older backups without them still load.
+  // codes / missing / rematchSkip / fixes are optional additions: older backups without them still load.
   const codes = [...cat.learned].map(([code, keys]) => ({ code, keys }));
-  return { app: 'car-collection', v: 1, kind: 'backup', created: new Date().toISOString(), profile, owned: own.list, codes, missing: missingList(), rematchSkip: skippedIds() };
+  return { app: 'car-collection', v: 1, kind: 'backup', created: new Date().toISOString(), profile, owned: own.list, codes, missing: missingList(), rematchSkip: skippedIds(), fixes: cat.fixes };
 }
 
 export async function exportEncrypted(password) { return encryptJSON(buildBackup(), password); }
@@ -107,8 +108,10 @@ export async function restore(data) {
     for (const c of Array.isArray(data.codes) ? data.codes : []) for (const k of c?.keys || []) await learnCode(c.code, k);
     if (Array.isArray(data.missing)) await mergeMissing(data.missing);
     if (Array.isArray(data.rematchSkip)) await mergeSkipped(data.rematchSkip);
+    if (Array.isArray(data.fixes)) await mergeFixes(data.fixes);
   }
   for (const o of owned) if (o.snap.base) await learnCode(o.snap.base, o.snap.key);
   await reloadOwned();
+  await forgetSeen(); // the links may come from another database
   return { n: owned.length, skipped };
 }

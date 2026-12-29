@@ -325,6 +325,94 @@ await ok('new backup carries learned codes and notes, and loads back', async () 
   assert.ok(b.codes.some((c) => c.code === 'QQC00')); await cat.forgetCode('QQC00', 'testtruck'); await Bk.restore(b); assert.ok(cat.cat.learned.get('QQC00').includes('testtruck'));
 });
 
+console.log('saved cars after a database update (phase 2)');
+const Rf = await L('/src/refresh.js'); const Rl = await L('/src/relink.js');
+const upd = (rows, version) => { cat.indexCatalogue(rows); cat.cat.manifest = { version, built: 'b' + version }; cat.cat.ready = true; };
+const put = async (list) => { await db.replaceOwned(St.S.profile.id, list.map((o) => ({ pid: St.S.profile.id, loc: '', st: 'loose', note: '', photo: '', added: 1, ...o }))); await St.reloadOwned(); };
+const mine = (id) => S.own.list.find((o) => o.id === id);
+const USER = ['id', 'qty', 'prod', 'loc', 'st', 'note', 'photo', 'added'];
+const userPart = (l) => JSON.stringify(l.map((o) => [...USER.map((f) => o[f]), o.snap.name, o.snap.col, o.snap.cf]));
+const T0 = R0('n1', 'Test Coupe', 'QQA01', 'Metalflake Blue', 'Test Speed', 2024, 'm', 'White stripe', 'PR5', 'QQA00');
+await ok('a car whose row id changed is linked again and only its empty fields are filled', async () => {
+  upd([T0, cars[1]], 11);
+  await put([{ id: 'a', vid: 'gone', qty: 2, prod: 'U48N', note: 'mine', snap: St.makeSnap({ name: 'Test Coupe', toy: 'QQA01', col: '', cf: 'blue', y: 2024 }) }]);
+  const before = userPart(S.own.list); const r = await Rf.refreshCars();
+  assert.equal(mine('a').vid, 'n1'); assert.equal(mine('a').snap.ser, 'Test Speed'); assert.equal(mine('a').snap.tp, 'White stripe'); assert.equal(r.done.length, 1);
+  assert.equal(userPart(S.own.list), before, 'name, colour, quantity, batch and note are never touched');
+  assert.equal(JSON.stringify(await inDb(St.S.profile.id)), JSON.stringify(S.own.list), 'stored = shown');
+});
+await ok('a second run changes nothing; undo puts everything back and it stays back', async () => {
+  const now = JSON.stringify(S.own.list); const r = await Rf.refreshCars(); assert.equal(r.done.length, 0); assert.equal(JSON.stringify(S.own.list), now);
+  assert.equal(await Rf.undoRefresh(), 1); assert.equal(mine('a').vid, 'gone'); assert.equal(mine('a').snap.ser, ''); assert.equal(mine('a').snap.tp, '');
+  assert.equal((await Rf.refreshCars()).done.length, 0); assert.equal(mine('a').snap.ser, '', 'not filled in again behind his back'); assert.equal(mine('a').vid, 'gone');
+  assert.equal((await Rf.refreshCars({ retry: true })).done.length, 1, 'unless he asks'); assert.equal(mine('a').snap.ser, 'Test Speed');
+});
+await ok('a value the user typed is never overwritten; an untouched one follows the database', async () => {
+  upd([T0], 12); const w = St.makeSnap(T0);
+  await put([{ id: 'u', vid: 'n1', qty: 1, prod: '', src: Rf.srcOf(T0), snap: { ...w, ser: 'My own series' } }, { id: 'd', vid: 'n1', qty: 1, prod: '', src: Rf.srcOf(T0), snap: w }, { id: 'old', vid: 'n1', qty: 1, prod: '', snap: w }]);
+  await Rf.refreshCars(); assert.equal(mine('u').snap.ser, 'My own series');
+  upd([R0('n1', 'Test Coupe', 'QQA01', 'Metalflake Blue', 'Test Speed Two', 2024, 'm', 'White stripe', 'PR5', 'QQA00')], 13);
+  delete mine('old').src; const r = await Rf.refreshCars();
+  assert.equal(mine('u').snap.ser, 'My own series'); assert.equal(mine('d').snap.ser, 'Test Speed Two'); assert.equal(r.done.length, 1);
+  assert.equal(mine('old').snap.ser, 'Test Speed', 'saved before this existed: asked, not changed');
+  const q = Rf.questions(); assert.deepEqual(q.map((x) => [x.rec.id, x.kind]), [['old', 'diff']]);
+  await Rf.keepMine(q[0]); assert.equal(Rf.questions().length, 0); assert.equal(mine('old').snap.ser, 'Test Speed');
+  delete mine('old').ask; await Rf.acceptDiff(Rf.questions()[0]); assert.equal(mine('old').snap.ser, 'Test Speed Two'); assert.equal(Rf.questions().length, 0);
+  await Rf.undoRefresh(); assert.equal(mine('old').snap.ser, 'Test Speed', 'an accepted answer can be undone too');
+});
+await ok('the same fact written better is not a question; a Treasure Hunt with the same code is', async () => {
+  upd([R0('w1', 'Test Coupe', 'QQA01 QQA77', 'Blue', 'Fright Cars', 2024, 'm', '', 'Gray Y5')], 30); cat.cat.list[0].num = '081/250';
+  await put([{ id: 'w', vid: 'gone', qty: 1, prod: '', snap: St.makeSnap({ name: 'Test Coupe', toy: 'QQA01', cf: 'blue', ser: 'Fright Cars 4/5', y: 2024, num: '081', wh: 'Grey Y5' }) }]);
+  await Rf.refreshCars(); assert.equal(Rf.questions().length, 0); const s = mine('w').snap; assert.deepEqual([s.ser, s.num, s.wh, s.toy], ['Fright Cars', '081/250', 'Gray Y5', 'QQA01']);
+  upd([R0('w2', 'Test Coupe', 'QQA01', 'Blue', '2024 Treasure Hunts', 2024, 'sth')], 31); const r = Rl.findAgain({ ...s, ty: 'm' }); assert.ok(r.options && !r.sure);
+});
+await ok('two rows fit, or the colour disagrees: ask, never guess', async () => {
+  const red = R0('n5', 'Test Coupe', 'QQA05', 'Red', 'Test Night', 2025, 'm', 'Flames'); const red2 = R0('n6', 'Test Coupe', 'QQA05', 'Red', 'Test Day', 2025, 'm', 'Dots');
+  upd([T0, red, red2], 14);
+  await put([{ id: 'two', vid: 'gone', qty: 1, prod: '', snap: St.makeSnap({ name: 'Test Coupe', toy: 'QQA05', cf: 'red' }) }, { id: 'col', vid: 'gone2', qty: 1, prod: '', snap: St.makeSnap({ name: 'Test Coupe', toy: 'QQA01', cf: 'green', y: 2024 }) }]);
+  const r = await Rf.refreshCars(); assert.equal(r.done.length, 0); assert.equal(mine('two').vid, 'gone'); assert.equal(mine('col').vid, 'gone2');
+  let q = Rf.questions(); assert.equal(q.length, 2); const Q = (id) => q.find((x) => x.rec.id === id); assert.equal(Q('two').options.length, 2); assert.equal(Q('col').options.length, 1);
+  await Rf.keepMine(Q('col')); await Rf.pickVersion(mine('two'), 'n6'); assert.equal(mine('two').vid, 'n6'); assert.equal(mine('two').snap.ser, 'Test Day'); assert.equal(Rf.questions().length, 0);
+  assert.equal(mine('col').snap.cf, 'green');
+});
+await ok('his colour is another one than the linked row: graphics of that row are not copied', async () => {
+  upd([T0], 15); await put([{ id: 'k', vid: 'n1', qty: 1, prod: '', snap: St.makeSnap({ name: 'Test Coupe', cf: 'black' }) }]);
+  await Rf.refreshCars(); assert.equal(mine('k').snap.tp, ''); assert.equal(mine('k').snap.ser, 'Test Speed'); assert.equal(mine('k').snap.cf, 'black');
+});
+await ok('a model renamed on the wiki is still recognised as owned, by code and by the new name', async () => {
+  const ren = R0('n9', 'Test Coupe Evo', 'QQA01', 'Metalflake Blue', 'Test Speed', 2024, 'm', 'White stripe', 'PR5', 'QQA00'); upd([ren], 16);
+  await put([{ id: 'r', vid: 'gone', qty: 1, prod: '', snap: St.makeSnap({ ...T0 }) }]);
+  await Rf.refreshCars(); assert.equal(mine('r').vid, 'n9'); assert.equal(mine('r').snap.name, 'Test Coupe', 'his name stays');
+  assert.equal(S.verdict(ren.k, { vid: 'n9', cf: 'blue' }).level, 'red'); assert.deepEqual(S.castingsForCode('QQA01'), [ren.k]); assert.equal(S.own.models, 1);
+});
+await ok('new versions: only for models owned or wished, and only the really new ones', async () => {
+  upd([T0], 17); await put([{ id: 'f', vid: 'n1', qty: 1, prod: '', src: Rf.srcOf(T0), snap: St.makeSnap(T0) }]); await Rf.refreshCars(); await Rf.noteKnown();
+  upd([{ ...T0, id: 'other-id' }, R0('n20', 'Test Coupe', 'QQA20', 'Lime', 'Test Next', 2026), R0('n21', 'Not Mine', 'QQN01', 'Lime', 'Test Next', 2026)], 18);
+  await Rf.noteKnown(); // app restarted before the news was shown
+  assert.ok(await Rf.isDue()); const r = await Rf.refreshCars(); assert.deepEqual(r.fresh.map((v) => v.id), ['n20']); assert.ok(!(await Rf.isDue()));
+  assert.equal((await Rf.refreshCars()).fresh.length, 0);
+});
+await ok('a correction survives a database update, goes into the backup and can be taken back', async () => {
+  upd([{ ...T0 }], 19); await put([{ id: 'c', vid: 'n1', qty: 1, prod: '', src: Rf.srcOf(T0), snap: St.makeSnap(T0) }]); await Rf.refreshCars();
+  await cat.saveFix(cat.cat.byId.get('n1'), { ser: 'Right Series', wh: '10SP' }); await Rf.refreshCars({ news: false });
+  assert.equal(mine('c').snap.ser, 'Right Series', 'his own car follows');
+  upd([{ ...T0, id: 'new-id' }], 20); assert.equal(cat.cat.byId.get('new-id').ser, 'Right Series'); await Rf.refreshCars(); assert.equal(mine('c').vid, 'new-id'); assert.equal(mine('c').snap.wh, '10SP');
+  const b = JSON.parse(JSON.stringify(Bk.buildBackup())); assert.equal(b.fixes.length, 1);
+  await cat.saveFix(cat.cat.byId.get('new-id'), {}); assert.equal(cat.cat.byId.get('new-id').ser, 'Test Speed'); assert.equal(cat.cat.fixes.length, 0);
+  await Bk.restore(b); assert.equal(cat.cat.byId.get('new-id').ser, 'Right Series'); assert.ok(await Rf.isDue(), 'links are checked again after a restore');
+  await cat.saveFix(cat.cat.byId.get('new-id'), {});
+});
+await ok('an interrupted update changes nothing; a deleted car is not brought back', async () => {
+  const pid = St.S.profile.id; const before = JSON.stringify(await inDb(pid)); const ids = S.own.list.map((o) => o.id);
+  let k = 0; await assert.rejects(() => db.editOwned([...ids, ...ids], (r) => { if (k++ === ids.length) throw new Error('stop'); return { ...r, x: 1 }; }, [['probe', 1]])); assert.equal(await db.getMeta('probe'), undefined); assert.equal(JSON.stringify(await inDb(pid)), before);
+  assert.equal((await db.editOwned(['never-there'], (r) => r)).length, 0);
+});
+await ok('the collection saved by the old app survives the pass whole', async () => {
+  upd([R0('t9', 'Test Coupe', 'QQA01', 'Blue', 'Test Series', 2024, 'm', 'White stripe', 'PR5', 'QQA00'), R0('w9', 'Test Wagon', 'QQB01', 'Green', 'Old Series', 2020, 'm', 'Dots')], 21);
+  await Bk.restore(fx()); const before = userPart(S.own.list); await Rf.refreshCars(); assert.equal(S.own.list.length, 3); assert.equal(userPart(S.own.list), before);
+  assert.equal(mine('fx-linked').vid, 't9'); assert.equal(mine('fx-broken-vid').vid, 'w9'); assert.equal(mine('fx-broken-vid').snap.tp, 'Dots'); assert.equal(mine('fx-by-hand').vid, null);
+});
+
 console.log('the real catalogue');
 await ok('own a car, type any of its codes: never BUY', () => {
   const man = JSON.parse(fs.readFileSync('data/manifest.json', 'utf8'));

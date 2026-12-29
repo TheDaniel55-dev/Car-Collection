@@ -64,6 +64,26 @@ export async function replaceOwned(pid, rows) {
   return done(t);
 }
 
+/**
+ * Change saved cars and settings in ONE transaction: all of it is stored, or none of it.
+ * `edit(rec)` gets the car as it is stored right now and returns the new one (or null to leave it).
+ * A car deleted in the meantime is not brought back.
+ */
+export async function editOwned(ids, edit, metas = []) {
+  const d = await openDB(); const t = d.transaction(['owned', 'meta'], 'readwrite'); const s = t.objectStore('owned');
+  const out = [];
+  for (const id of ids) {
+    const r = s.get(id);
+    r.onsuccess = () => {
+      if (!r.result) return;
+      try { const n = edit(r.result); if (n) { s.put(n); out.push(n); } } catch { t.abort(); }
+    };
+  }
+  for (const [k, v] of metas) t.objectStore('meta').put({ k, v });
+  await done(t);
+  return out;
+}
+
 export async function deleteOwnedFor(pid) {
   const d = await openDB(); const t = d.transaction('owned', 'readwrite'); const s = t.objectStore('owned');
   const cur = s.index('pid').openKeyCursor(IDBKeyRange.only(pid));

@@ -34,6 +34,14 @@ Automat (rulează în `npm test` și `npm run smoke`): chei de traducere EN/RO, 
 5. Un cod dintr-un pachet (ex. X6999). ✔ listă de mașini, cu ale tale primele.
 6. Fotografiază 5 baze: ✔ mașina corectă sau întrebarea „Care mașină este?”. Notează unde greșește.
 
+## 3c. Mașinile tale după o actualizare (faza 2)
+1. Fă o copie de siguranță și notează câte mașini ai. Actualizează aplicația și deschide ecranul Mașini. ✔ apare „Mașinile tale și baza de date” sau nimic, dacă nu lipsea nimic. ✔ același număr de mașini.
+2. Deschide 3 mașini. ✔ nume, culoare, cantitate, lot, notă și poză neschimbate; detaliile lipsă completate.
+3. La „De ales”, alege o variantă la o mașină și „Păstrez ce am” la alta. ✔ nu mai întreabă de ele.
+4. Setări → „Actualizează mașinile” → „Anulează ultimele modificări”. ✔ valorile revin. Apasă din nou „Actualizează mașinile”. ✔ se completează iar.
+5. Verifică → un cod → o versiune → „Ceva e greșit? Corectează”. Schimbă seria. ✔ apare „corectat de tine” și rămâne după repornire. „Revino la original” o scoate.
+6. Rămâi pe Verifică imediat după pornire. ✔ rezumatul nu apare peste verificare, ci abia pe ecranul Mașini.
+
 ## 4. Profile și PIN
 1. Profil nou → colecție separată. Comută între profile. ✔ nu se amestecă.
 2. Setează PIN, închide aplicația. ✔ cere PIN la deschidere.

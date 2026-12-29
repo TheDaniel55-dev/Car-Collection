@@ -66,8 +66,3 @@ export const skippedIds = () => [...skip];
 export async function mergeSkipped(ids) { ids.forEach((i) => skip.add(i)); await saveSkip(); }
 
 export async function skipProposal(id) { skip.add(id); await saveSkip(); }
-export async function skipAll(ids) { ids.forEach((i) => skip.add(i)); await saveSkip(); }
-
-/** The catalogue version this device has already been offered matches for. */
-export const seenVersion = () => db.getMeta('rematchSeen');
-export const markSeen = () => db.setMeta('rematchSeen', cat.manifest?.version ?? 0);

@@ -10,7 +10,8 @@ export const FIELDS = ['id', 'name', 'toy', 'col', 'ser', 'y', 'ty', 'num', 'bas
 
 export const cat = {
   ready: false, list: [], byId: new Map(), byKey: new Map(), byCode: new Map(),
-  castings: new Map(), codeList: [], learned: new Map(), manifest: null, seed: false,
+  castings: new Map(), codeList: [], learned: new Map(), manifest: null, seed: false, onLoad: null,
+  fixes: [], // corrections the user made to catalogue rows, kept apart from the downloaded data
 };
 
 /** Colour family (and the second one of a two-tone car). Worked out again on every load, so a better colour rule also fixes rows installed earlier. */
@@ -30,6 +31,43 @@ export function rowToVariant(r) {
   return v;
 }
 
+export const FIXABLE = ['col', 'ser', 'y', 'num', 'ty', 'tp', 'wh', 'toy', 'base', 'made'];
+
+/** A correction is tied to the car and its card code, never to the row id, which changes between databases. */
+const fixes = (f, v) => {
+  const w = v.was || v;
+  if (f.k !== v.k || norm(f.col) !== norm(w.col)) return false;
+  return f.toy ? codeKey(w.toy) === f.toy : !codeKey(w.toy) && f.y === w.y && norm(f.ser) === norm(w.ser);
+};
+function applyFix(v) {
+  if (v.was) { Object.assign(v, v.was); delete v.was; }
+  const f = cat.fixes.find((x) => fixes(x, v)); if (!f) return;
+  const was = {}; for (const k of FIXABLE) was[k] = v[k];
+  Object.assign(v, f.set); v.was = was;
+}
+
+/** Correct one catalogue row on this phone. An empty `set` puts the downloaded values back. */
+export async function saveFix(v, set) {
+  const w = v.was || v;
+  const f = { k: v.k, toy: codeKey(w.toy), col: w.col || '', y: w.y || 0, ser: w.ser || '', set: {}, ts: Date.now() };
+  for (const k of FIXABLE) if (k in set && String(set[k] ?? '') !== String(w[k] ?? '')) f.set[k] = set[k];
+  const rest = cat.fixes.filter((x) => !fixes(x, v));
+  const next = Object.keys(f.set).length ? [...rest, f] : rest;
+  await db.setMeta('fixes', next); cat.fixes = next;
+  indexCatalogue([...cat.list]); cat.onLoad?.();
+}
+
+/** Corrections from a backup; one already on this phone for the same row wins. */
+export async function mergeFixes(list) {
+  const id = (f) => [f.k, f.toy, norm(f.col), f.toy ? '' : f.y, f.toy ? '' : norm(f.ser)].join('|');
+  const have = new Set(cat.fixes.map(id));
+  const more = list.filter((f) => f?.k && f.set && typeof f.set === 'object' && !have.has(id(f)));
+  if (!more.length) return;
+  const next = [...cat.fixes, ...more.map((f) => ({ ...f, set: Object.fromEntries(Object.entries(f.set).filter(([k]) => FIXABLE.includes(k))) }))];
+  await db.setMeta('fixes', next); cat.fixes = next;
+  indexCatalogue([...cat.list]); cat.onLoad?.();
+}
+
 export function indexCatalogue(list) {
   cat.list = list;
   cat.byId = new Map(); cat.byKey = new Map(); cat.byCode = new Map(); cat.castings = new Map();
@@ -38,6 +76,7 @@ export function indexCatalogue(list) {
     // Rows saved by an older version still carry "(2nd Color)" in the name: fold them into the base model on every load.
     if (!v.cn) { const sp = splitAlt(v.name); if (sp.alt) { v.name = sp.name; v.cn = sp.alt; } }
     v.k = castKey(v.name);
+    if (v.was || cat.fixes.length) applyFix(v);
     paint(v);
     cat.byId.set(v.id, v);
     (cat.byKey.get(v.k) || cat.byKey.set(v.k, []).get(v.k)).push(v);
@@ -63,6 +102,7 @@ export function indexCatalogue(list) {
 
 export async function loadCatalogue() {
   const rows = await db.getAll('variants');
+  cat.fixes = (await db.getMeta('fixes')) || [];
   indexCatalogue(rows);
   const codes = await db.getAll('codes');
   // One code can belong to SEVERAL castings (a 2024 F1 series shares one base code across
@@ -72,6 +112,7 @@ export async function loadCatalogue() {
   cat.manifest = man || null;
   cat.seed = !!man?.seed;
   cat.ready = true;
+  cat.onLoad?.();
   return cat.list.length;
 }
 

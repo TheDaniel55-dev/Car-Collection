@@ -14,11 +14,14 @@ import { t, setLang } from './i18n.js';
 import { initStore, S, isDark } from './store.js';
 import { loadCatalogue, syncCatalogue, cat } from './catalogue.js';
 import { loadMissing } from './missing.js';
-import { loadRematch, proposals, seenVersion } from './rematch.js';
+import { loadRematch } from './rematch.js';
+import { noteKnown } from './refresh.js';
+import { autoRefresh } from './refreshview.js';
+import './corrections.js';
 import { acts, ins, chs, hooks } from './registry.js';
 import { maybeShowNews, markNewsSeen } from './news.js';
 import { toastAction, toast, $, $$, closeSheet, sheetOpen } from './ui.js';
-import { VIEWS, refreshStorage, openRematch } from './views.js';
+import { VIEWS, refreshStorage } from './views.js';
 import { openOnboarding } from './sheets.js';
 import { hashPin } from './crypto.js';
 
@@ -53,7 +56,7 @@ function renderLock() {
 }
 acts.unlock = async () => {
   const v = $('#lock-pin').value, p = S.profile.pin;
-  if (p && (await hashPin(v, p.salt)) === p.hash) { S.locked = false; render(); } else { $('#lock-err').textContent = t('pin.wrong'); $('#lock-pin').value = ''; }
+  if (p && (await hashPin(v, p.salt)) === p.hash) { S.locked = false; render(); autoRefresh(); } else { $('#lock-err').textContent = t('pin.wrong'); $('#lock-pin').value = ''; }
 };
 acts['open-profiles-lock'] = async () => {
   const { switchProfile } = await import('./store.js');
@@ -64,7 +67,8 @@ acts['open-profiles-lock'] = async () => {
 hooks.refresh = render;
 hooks.applyTheme = applyTheme;
 hooks.setLang = setLang;
-hooks.maybeLock = () => { if (S.profile.pin) { S.locked = true; } render(); };
+hooks.maybeLock = () => { if (S.profile.pin) { S.locked = true; } render(); autoRefresh(); };
+hooks.dataPass = autoRefresh;
 
 acts.tab = (el) => { S.tab = el.dataset.v; if (S.tab !== 'chk') S.shop = false; render(); window.scrollTo(0, 0); };
 
@@ -91,10 +95,12 @@ function skeleton(msg, pct = 0) {
 
 async function installDatabase(first) {
   if (first) skeleton(t('boot.installing'));
+  await noteKnown().catch(() => {}); // which versions existed before this update
   const r = await syncCatalogue({ onProgress: (p) => { if (first) skeleton(t('db.progress', { p: p.pct, mb: (p.bytes / 1048576).toFixed(1), tot: (p.totalBytes / 1048576).toFixed(1), eta: p.etaSec == null ? '…' : Math.ceil(p.etaSec) }), p.pct); } });
   $('#boot').hidden = true;
   if (r.status === 'updated') { render(); if (!r.first) toast(t('db.updated', { n: r.added }), 4000); }
   else if (r.status === 'offline' && first) toast(t('boot.offline'), 5000);
+  autoRefresh(); // after the check for a newer database, so there is one summary and not two
   return r;
 }
 
@@ -144,20 +150,6 @@ hooks.checkUpdate = async ({ force = false } = {}) => {
   return 'applying';
 };
 
-/**
- * After a database update, hand-added cars may now exist in the catalogue. Offer the matches
- * once per catalogue version, so it does not ask again on every launch.
- */
-async function maybeOfferRematch() {
-  try {
-    if (sheetOpen?.()) return;
-    const version = cat.manifest?.version ?? 0;
-    if (version && (await seenVersion()) === version) return;
-    if (!proposals().length) return;
-    openRematch();
-  } catch { /* never block the app over this */ }
-}
-
 async function boot() {
   try {
     await initStore();
@@ -174,7 +166,7 @@ async function boot() {
     registerSW();
     installDatabase(first).catch(() => { $('#boot').hidden = true; });
     if (!S.profile.onboarded && !S.locked) { markNewsSeen(); setTimeout(openOnboarding, 500); }
-    else if (!S.locked) { setTimeout(maybeShowNews, 900); setTimeout(maybeOfferRematch, 1600); }
+    else if (!S.locked) { setTimeout(maybeShowNews, 900); }
   } catch (e) {
     $('#view').innerHTML = `<div class="card"><h2>${t('err.storage')}</h2><p class="mu">${String(e?.message || e)}</p></div>`;
   }

@@ -9,8 +9,8 @@ import { versionsHTML, versionDetailHTML, familiesOf, nearHTML } from './version
 import { S, opt, saveProfile, wipeCollection } from './store.js';
 import { progress, seriesGroups } from './series.js';
 import { rarityBreakdown, TIER_COLORS } from './rarity.js';
+import { noteKnown } from './refresh.js';
 import { missingList, missingText, clearMissing } from './missing.js';
-import { proposals, applyProposal, skipProposal, skipAll, markSeen } from './rematch.js';
 import { readPhoto } from './photo.js';
 import { recognize } from './ocr.js';
 import { exportEncrypted, buildBackup, toCSV, saveFile, parseBackup, restore } from './backup.js';
@@ -116,7 +116,7 @@ export function collectionHTML() {
   for (const o of own.list) { const b = brandOf(o.snap.name); brands.set(b, (brands.get(b) || 0) + o.qty); }
   const sug = suggestions();
   const greet = S.profile.name ? t('col.hi', { n: S.profile.name }) : t('app.name');
-  return `${backupBanner(total)}<header class="hdr"><div><h1>${esc(t('app.name'))}</h1><div class="mu">${esc(greet)} · ${esc(t('col.count', { n: total, m: own.byKey.size }))}</div></div></header>
+  return `${backupBanner(total)}<header class="hdr"><div><h1>${esc(t('app.name'))}</h1><div class="mu">${esc(greet)} · ${esc(t('col.count', { n: total, m: own.models }))}</div></div></header>
   ${sug.length ? `<div class="card"><div class="row"><b class="g">${esc(t('col.suggest'))}</b><button type="button" class="pl" data-act="sug-refresh" aria-label="${esc(t('col.refresh'))}" title="${esc(t('col.refresh'))}">🔄</button></div>${sug.map((c) => `<div class="row linkrow pad"><button type="button" class="linkbtn g" data-act="add-casting" data-key="${esc(c.key)}"><b>${esc(c.name)}</b><span class="mu">${esc(c.brand)} · +</span></button><button type="button" class="pl ${isWished(c.key, '') ? 'on' : ''}" data-act="wish-add" data-key="${esc(c.key)}" data-name="${esc(c.name)}" data-cf="" aria-label="${esc(t('wish.add'))}" title="${esc(t('wish.add'))}">${isWished(c.key, '') ? '♥' : '♡'}</button></div>`).join('')}</div>` : ''}
   ${wishHTML()}
   <input class="search" data-in="col-q" placeholder="${esc(t('col.search'))}" value="${esc(S.f.q)}" aria-label="${esc(t('col.search'))}" autocomplete="off">
@@ -278,48 +278,6 @@ acts['chk-add'] = () => {
   // Exactly the car (and version) on the screen, whatever its place in the list.
   openAdd({ key: currentCar()?.key, cf: S.chk.cf, q: S.chk.q, vid: S.chk.vid, prod: S.chk.prod });
 };
-/* ---------- matching hand-added cars to the catalogue ---------- */
-let rmList = [];
-const FIELD_LABEL = { ser: 'f.series', num: 'f.num', tp: 'cmp.deco', wh: 'cmp.wheels', made: 'f.made', toy: 'f.toy', base: 'f.base', y: 'f.year', cy: 'f.castYear', ty: 'type', alt: 'f.colourName' };
-
-export function rematchHTML() {
-  if (!rmList.length) return `<h2>${esc(t('rm.title'))}</h2><p class="mu">${esc(t('rm.none'))}</p><button type="button" class="btn s" data-act="sheet-close">${esc(t('close'))}</button>`;
-  const rows = rmList.map((p, i) => {
-    const what = Object.entries(p.adds).map(([k, v]) => `${t(FIELD_LABEL[k] || k)}: ${k === 'ty' ? typeLabel(v) : v}`).join(' · ');
-    return `<div class="card"><b>${esc(p.rec.snap.name)}</b><p class="mu">${esc(what)}</p>
-      <div class="row wrap"><button type="button" class="btn s" data-act="rm-one" data-i="${i}">${esc(t('rm.apply'))}</button><button type="button" class="btn s" data-act="rm-skip" data-i="${i}">${esc(t('rm.skip'))}</button></div></div>`;
-  }).join('');
-  return `<h2>${esc(t('rm.title'))}</h2><p class="mu">${esc(t('rm.help', { n: rmList.length }))}</p><div class="stack">${rows}</div>
-    <div class="row wrap"><button type="button" class="btn primary" data-act="rm-all">${esc(t('rm.applyAll'))}</button><button type="button" class="btn s" data-act="rm-later">${esc(t('rm.later'))}</button></div>`;
-}
-
-export function openRematch() { rmList = proposals(); openSheet(rematchHTML()); }
-
-acts['rematch-run'] = () => {
-  rmList = proposals();
-  if (!rmList.length) return toast(t('rm.none'));
-  openSheet(rematchHTML());
-};
-acts['rm-one'] = async (el) => {
-  const p = rmList[Number(el.dataset.i)]; if (!p) return;
-  await applyProposal(p);
-  rmList = proposals(); hooks.refresh();
-  if (rmList.length) setSheet(rematchHTML()); else { await markSeen(); closeSheet(); toast(t('rm.done')); }
-};
-acts['rm-skip'] = async (el) => {
-  const p = rmList[Number(el.dataset.i)]; if (!p) return;
-  await skipProposal(p.rec.id);
-  rmList = proposals();
-  if (rmList.length) setSheet(rematchHTML()); else { await markSeen(); closeSheet(); }
-};
-acts['rm-all'] = async () => {
-  const list = rmList.slice();
-  for (const p of list) await applyProposal(p);
-  await markSeen();
-  rmList = proposals(); hooks.refresh(); closeSheet(); toast(t('rm.appliedN', { n: list.length }));
-};
-acts['rm-later'] = async () => { await skipAll(rmList.map((p) => p.rec.id)); await markSeen(); closeSheet(); };
-
 acts['miss-copy'] = async () => {
   const text = missingText();
   try { await navigator.clipboard.writeText(text); toast(t('miss.copied')); }
@@ -416,7 +374,7 @@ export function statsHTML() {
   const third = opt('carded') ? [t('carded'), list.filter((o) => o.st === 'carded').reduce((a, o) => a + o.qty, 0)] : [t('stats.brands'), new Set(list.map((o) => brandOf(o.snap.name))).size];
   const dupes = list.filter((o) => o.qty > 1).reduce((a, o) => a + o.qty - 1, 0);
   return `${hdr(t('stats.title'))}
-  <div class="stats">${[[t('stats.cars'), cars], [t('stats.models'), own.byKey.size], third].map(([l, n]) => `<div class="stat"><b>${n}</b><span>${esc(l)}</span></div>`).join('')}</div>
+  <div class="stats">${[[t('stats.cars'), cars], [t('stats.models'), own.models], third].map(([l, n]) => `<div class="stat"><b>${n}</b><span>${esc(l)}</span></div>`).join('')}</div>
   ${dupes ? `<p class="warn">⚠ ${esc(t('stats.dupes', { n: dupes }))}</p><div class="card"><h3>${esc(t('stats.dupList'))}</h3>${list.filter((o) => o.qty > 1).sort((a, b) => b.qty - a.qty).slice(0, 30).map((o) => `<button type="button" class="row linkrow pad" data-act="open-car" data-id="${o.id}">${dot(o.snap.cf)}<span class="g">${esc(o.snap.name)} <span class="mu">${esc(o.snap.col || cname(o.snap.cf))}</span></span><b>×${o.qty}</b></button>`).join('')}</div>` : ''}
   ${mineHTML()}
   <div class="card row"><div class="g"><div class="mu">${esc(t('stats.rarity'))} <span class="chip">${esc(t('rarity.est'))}</span></div><div class="bignum">${avg}</div></div><button type="button" class="pl" data-act="rarity-how" aria-label="${esc(t('rarity.how'))}">?</button></div>
@@ -501,10 +459,11 @@ chs['opt-toggle'] = async (el) => { S.profile.opts[el.dataset.k] = el.checked; a
 acts['db-update'] = async () => {
   const bar = $('#db-bar'), fill = $('#db-fill'), msg = $('#db-msg');
   bar.hidden = false; msg.textContent = t('db.checking');
+  await noteKnown();
   const r = await syncCatalogue({ onProgress: (p) => { fill.style.width = p.pct + '%'; msg.textContent = t('db.progress', { p: p.pct, mb: (p.bytes / 1048576).toFixed(1), tot: (p.totalBytes / 1048576).toFixed(1), eta: p.etaSec == null ? '…' : Math.ceil(p.etaSec) }); } });
   if (r.status === 'offline') msg.textContent = t('db.offline');
   else if (r.status === 'current') msg.textContent = t('db.current');
-  else { toast(t('db.updated', { n: r.added })); hooks.refresh(); }
+  else { toast(t('db.updated', { n: r.added })); hooks.refresh(); hooks.dataPass?.(); }
   if (r.status !== 'updated') bar.hidden = true;
 };
 
@@ -541,7 +500,7 @@ async function startImport(text, password) {
 }
 acts['bk-pw-go'] = () => { const pw = $('#bk-pw').value; const txt = pending; closeSheet(); startImport(txt, pw); };
 acts['bk-restore'] = async () => {
-  try { const r = await restore(pending); pending = null; closeAllSheets(); hooks.refresh(); toast(t('bk.done', { n: r.n }) + (r.skipped ? ' ' + t('bk.skipped', { n: r.skipped }) : ''), 4500); } catch { toast(t('bk.bad'), 4000); }
+  try { const r = await restore(pending); pending = null; closeAllSheets(); hooks.refresh(); hooks.dataPass?.(); toast(t('bk.done', { n: r.n }) + (r.skipped ? ' ' + t('bk.skipped', { n: r.skipped }) : ''), 4500); } catch { toast(t('bk.bad'), 4000); }
 };
 
 /* ---- PIN ---- */

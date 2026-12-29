@@ -4,17 +4,26 @@ import { brandOf } from '../shared/brands.js';
 import { cat } from './catalogue.js';
 
 /** Index of what the active profile owns. Rebuilt after every change. */
-export const own = { list: [], byKey: new Map(), byVid: new Map(), byBase: new Map(), extra: new Map() };
+export const own = { list: [], byKey: new Map(), byVid: new Map(), byBase: new Map(), extra: new Map(), alias: new Map(), models: 0 };
+
+/** The model a saved car is today. Differs from its own name only when the wiki renamed the model after it was saved. */
+export function modelKey(o) {
+  const k = o.snap.key;
+  if (!o.vid || cat.castings.has(k)) return k;
+  return cat.byId.get(o.vid)?.k || k;
+}
 
 export function indexOwned(list) {
-  own.list = list; own.byKey = new Map(); own.byVid = new Map(); own.byBase = new Map(); own.extra = new Map();
+  own.list = list; own.byKey = new Map(); own.byVid = new Map(); own.byBase = new Map(); own.extra = new Map(); own.alias = new Map();
   for (const o of list) {
-    const k = o.snap.key;
+    const k = o.snap.key; const now = modelKey(o);
     (own.byKey.get(k) || own.byKey.set(k, []).get(k)).push(o);
+    // Renamed on the wiki: the car must be found under the new name too, or the shop check would say BUY.
+    if (now !== k) { own.alias.set(k, now); (own.byKey.get(now) || own.byKey.set(now, []).get(now)).push(o); }
     if (o.vid) (own.byVid.get(o.vid) || own.byVid.set(o.vid, []).get(o.vid)).push(o);
     const b = codeKey(o.snap.base);
     // Several different cars can carry the same code, so each code keeps a SET of castings.
-    const addBase = (code) => (own.byBase.get(code) || own.byBase.set(code, new Set()).get(code)).add(k);
+    const addBase = (code) => (own.byBase.get(code) || own.byBase.set(code, new Set()).get(code)).add(now);
     if (b) addBase(b);
     // A card/toy code typed by hand (e.g. a Premium car missing from the catalogue) must also find the car again.
     const tc = codeKey(o.snap.toy);
@@ -23,7 +32,10 @@ export function indexOwned(list) {
       own.extra.set(k, { key: k, name: o.snap.name, n: norm(o.snap.name), brand: brandOf(o.snap.name), count: 0, y0: 9999, y1: 0, bases: new Set(b ? [b] : []), from: 'own' });
     }
   }
+  own.models = new Set(list.map((o) => o.snap.key)).size;
 }
+
+cat.onLoad = () => indexOwned(own.list); // names and links are read against the catalogue
 
 const tokensOf = (q) => norm(q).split(' ').filter(Boolean);
 
@@ -34,7 +46,7 @@ export function castingsForCode(code) {
   const ck = codeKey(code);
   const keys = new Set();
   cat.byCode.get(ck)?.forEach((k) => keys.add(k));
-  cat.learned.get(ck)?.forEach((k) => keys.add(k));
+  cat.learned.get(ck)?.forEach((k) => keys.add(own.alias.get(k) || k));
   own.byBase.get(ck)?.forEach((k) => keys.add(k));
   // Wiki list pages repeat the codes of real cars. They only count when nothing better carries the code, or when the user saved a car under that name.
   const all = [...keys];

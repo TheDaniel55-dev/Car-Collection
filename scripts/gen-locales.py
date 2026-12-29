@@ -45,16 +45,31 @@ for k,e,r in [('miss.report','Report it as missing','Raportează că lipsește')
 for k,e,r in [
  ('add.fromCatalogue','Filled in from the database. Edit the car after adding if something is wrong.','Completate din baza de date. Dacă e ceva greșit, editezi mașina după ce o adaugi.'),
  ('rm.title','Match cars to the database','Potrivește mașinile cu baza de date'),
- ('rm.help','{n} cars you added by hand now exist in the database. Updating fills in the series, the line and the year.','{n} mașini adăugate de tine manual există acum în baza de date. Actualizarea le completează seria, categoria și anul.'),
- ('rm.settingsHelp','Checks the cars you added by hand against the database and fills in what was missing.','Verifică mașinile adăugate manual cu baza de date și completează ce lipsea.'),
+ ('rm.settingsHelp','Checks your cars against the database, fills in what is missing and asks where it is not sure. What you typed is never overwritten without asking.','Verifică mașinile tale cu baza de date, completează ce lipsește și te întreabă unde nu e sigură. Ce ai scris tu nu se schimbă fără să te întrebe.'),
  ('rm.run','Update cars','Actualizează mașinile'),
  ('rm.apply','Update','Actualizează'),
- ('rm.applyAll','Update all','Actualizează-le pe toate'),
  ('rm.skip','Leave this one','Las-o așa'),
- ('rm.later','Not now','Nu acum'),
- ('rm.none','Nothing to update.','Nu e nimic de actualizat.'),
- ('rm.done','Updated','Actualizat'),
- ('rm.appliedN','{n} cars updated','{n} mașini actualizate')]: a(k,e,r)
+ ('rm.none','Nothing to update.','Nu e nimic de actualizat.'),]: a(k,e,r)
+for k,e,r in [
+ ('rf.title','Your cars and the database','Mașinile tale și baza de date'),
+ ('rf.done','{n} cars filled in','{n} mașini completate'),
+ ('rf.ask','{n} to choose','{n} de ales'),
+ ('rf.askHelp','Nothing changes until you choose. You can come back later from Settings.','Nu se schimbă nimic până nu alegi. Poți reveni mai târziu din Setări.'),
+ ('rf.which','Which of these is your car?','Care dintre acestea este mașina ta?'),
+ ('rf.noneOf','None of these, leave it as it is','Niciuna, las-o așa'),
+ ('rf.use','Use the database','Folosește baza de date'),
+ ('rf.keep','Keep mine','Păstrez ce am'),
+ ('rf.all','Use the database for all {n}','Folosește baza de date la toate ({n})'),
+ ('rf.hand','Added by hand, now in the database. This would be filled in:','Adăugată manual, acum există în baza de date. S-ar completa:'),
+ ('rf.fresh','{n} new versions of your models','{n} versiuni noi la modelele tale'),
+ ('rf.freshHelp','New in the database for models you own or want. Tap one to see it.','Noi în baza de date, la modele pe care le ai sau le dorești. Apasă ca să vezi detaliile.'),
+ ('rf.undo','Undo the last changes','Anulează ultimele modificări'),
+ ('rf.undone','{n} cars put back as they were. They stay so until you press “Update cars” in Settings.','{n} mașini readuse cum erau. Rămân așa până apeși „Actualizează mașinile” din Setări.'),
+ ('fix.open','Something wrong? Correct it','Ceva e greșit? Corectează'),
+ ('fix.title','Correct the database','Corectează baza de date'),
+ ('fix.help','Saved only on this phone and kept after database updates. It also goes into your backup.','Se salvează doar pe telefonul tău și rămâne după actualizările bazei de date. Intră și în copia de siguranță.'),
+ ('fix.reset','Back to the original','Revino la original'),
+ ('fix.mine','corrected by you','corectat de tine')]: a(k,e,r)
 a('add.onCard','on the card','de pe card')
 a('add.whyPick','{c} is the code under the car, shared by {n} versions of this model. Pick the one you are holding.','{c} e codul de sub mașină, comun la {n} versiuni ale acestui model. Alege-o pe cea din mână.')
 a('add.sharedCode','{n} cars carry this code — pick yours','{n} mașini au acest cod — alege-o pe a ta')

@@ -45,7 +45,8 @@ export function versionDetailHTML(v) {
   const n = qtyOf(v.id);
   const rows = [['f.colourName', v.col], ['f.series', v.ser], ['f.num', v.num], ['f.year', v.y || ''], ['type', typeLabel(v.ty)], ['cmp.deco', v.tp], ['cmp.wheels', v.wh], ['f.made', v.made], ['f.toy', v.toy], ['f.base', v.base]];
   return `<div class="card vdetail"><div class="row">${dot(v.cf, 'lg', v.cf2)}<b class="g">${esc(v.name)}</b><span class="chip pill" style="background:${TIER_COLORS[r.tier]}">${r.score} · ${esc(t('tier.' + r.tier))}</span></div>
-  <dl class="kv">${rows.map(([k, x]) => `<dt>${esc(t(k))}</dt><dd class="${x ? '' : 'mu'}">${esc(x || t('vp.unknown'))}</dd>`).join('')}</dl>${n ? `<p class="small">✓ ${esc(t('chk.youHave'))} ×${n}</p>` : ''}</div>`;
+  <dl class="kv">${rows.map(([k, x]) => `<dt>${esc(t(k))}</dt><dd class="${x ? '' : 'mu'}">${esc(x || t('vp.unknown'))}</dd>`).join('')}</dl>${n ? `<p class="small">✓ ${esc(t('chk.youHave'))} ×${n}</p>` : ''}
+  <div class="row wrap">${v.was ? `<span class="chip">✎ ${esc(t('fix.mine'))}</span>` : ''}<button type="button" class="link" data-act="fix-open" data-id="${esc(v.id)}">${esc(t('fix.open'))}</button></div></div>`;
 }
 
 /** "Did you mean GRX20?" - offered only when the typed code is nowhere in the database. */

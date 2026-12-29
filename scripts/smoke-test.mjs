@@ -101,6 +101,14 @@ if (!$('[data-act="mine-export"]')) fail('no export button for hand-added cars')
 click($('#nav [data-v="chk"]')); await wait(150);
 { const c2 = $('#chk-q'); c2.value = NOCODE; c2.dispatchEvent(new w.Event('input', { bubbles: true })); await wait(250); }
 if (!/Veyron/i.test($('#chk-res')?.textContent || '')) fail('check tab does not find the hand-added car by its card code');
+// correct a catalogue row on this phone, then take it back
+{ const c3 = $('#chk-q'); c3.value = 'GRX20'; c3.dispatchEvent(new w.Event('input', { bubbles: true })); await wait(250);
+  click($('#chk-res [data-act="chk-variant"]')); await wait(200); click($('[data-act="fix-open"]')); await wait(150);
+  $('#fx-ser').value = 'Smoke Series'; click($('[data-act="fix-save"]')); await wait(1500);
+  if (!/Smoke Series/.test($('#chk-res')?.textContent || '')) fail('a correction does not show');
+  click($('[data-act="fix-open"]')); await wait(150); click($('[data-act="fix-reset"]')); await wait(1500);
+  if (/Smoke Series/.test($('#chk-res')?.textContent || '')) fail('a correction cannot be taken back');
+  console.log('correct the database on this phone: ok'); }
 console.log('hand-added car: listed in Stats + found by code in the shop check: ok');
 if (errors.length) fail('runtime errors');
 fs.rmSync(dir, { recursive: true, force: true });
