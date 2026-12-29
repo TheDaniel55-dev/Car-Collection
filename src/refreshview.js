@@ -1,5 +1,6 @@
 // What a database update meant for the user's cars: filled in, to choose, new versions.
-import { esc, splitCodes } from '../shared/text.js';
+import { esc } from '../shared/text.js';
+import { boxCode, showBox } from './codes.js';
 import { t } from './i18n.js';
 import { S } from './store.js';
 import { cat } from './catalogue.js';
@@ -14,9 +15,9 @@ const MAX = 30;
 let R = { done: [], fresh: [], q: [], hand: [], undo: false };
 
 const show = (f, x) => (f === 'ty' ? typeLabel(x) : f === 'cf' ? cname(x) : String(x || '—'));
-const what = (set) => Object.entries(set).map(([f, x]) => `${t(LABEL[f] || f)}: ${show(f, x)}`).join(' · ');
+const what = (set) => Object.entries(set).filter(([f]) => f !== 'toy' || showBox()).map(([f, x]) => `${t(LABEL[f] || f)}: ${show(f, x)}`).join(' · ');
 const about = (s) => [s.col || (s.cf ? cname(s.cf) : ''), s.ser, s.y || ''].filter(Boolean).join(' · ');
-const row = (v, act, extra = '') => `<button type="button" class="card row it vrow" data-act="${act}" data-id="${esc(v.id)}" ${extra}>${dot(v.cf, 'lg', v.cf2)}<span class="g"><b>${esc(act === 'rf-open' ? v.name : v.col || t('add.colourUnknown'))}</b><span class="mu">${esc([act === 'rf-open' ? v.col : '', v.y || '', v.ser, typeLabel(v.ty)].filter(Boolean).join(' · '))}</span>${v.tp || v.wh ? `<span class="mu deco">${esc([v.tp, v.wh].filter(Boolean).join(' · '))}</span>` : ''}</span>${v.toy ? `<span class="chip mono">${esc(splitCodes(v.toy)[0] || v.toy)}</span>` : ''}</button>`;
+const row = (v, act, extra = '') => `<button type="button" class="card row it vrow" data-act="${act}" data-id="${esc(v.id)}" ${extra}>${dot(v.cf, 'lg', v.cf2)}<span class="g"><b>${esc(act === 'rf-open' ? v.name : v.col || t('add.colourUnknown'))}</b><span class="mu">${esc([act === 'rf-open' ? v.col : '', v.y || '', v.ser, typeLabel(v.ty)].filter(Boolean).join(' · '))}</span>${v.tp || v.wh ? `<span class="mu deco">${esc([v.tp, v.wh].filter(Boolean).join(' · '))}</span>` : ''}</span>${boxCode(v) ? `<span class="chip mono">${esc(boxCode(v))}</span>` : ''}</button>`;
 
 function questionHTML(q, i) {
   const s = q.rec.snap;
@@ -80,6 +81,6 @@ acts['rf-undo'] = async (el) => {
 acts['rf-open'] = (el) => {
   const v = cat.byId.get(el.dataset.id); if (!v) return;
   closeAllSheets();
-  Object.assign(S.chk, { q: splitCodes(v.toy)[0] || v.name, pick: v.k, vid: v.id, cf: v.cf || '', ser: v.ser, opts: null });
+  Object.assign(S.chk, { q: boxCode(v) || v.name, pick: v.k, vid: v.id, cf: v.cf || '', ser: v.ser, opts: null });
   S.tab = 'chk'; hooks.refresh(); window.scrollTo(0, 0);
 };

@@ -41,6 +41,9 @@ const tokensOf = (q) => norm(q).split(' ').filter(Boolean);
 
 function* allCastings() { yield* cat.castings.values(); yield* own.extra.values(); }
 
+/** Which code the user reads: 'car' = under the car, 'box' = on the box, 'both'. Set from the profile (store.js). */
+export const prefs = { codes: 'both' };
+
 /** Castings for one code (base or toy code): catalogue, learned, or owned. */
 export function castingsForCode(code) {
   const ck = codeKey(code);
@@ -49,7 +52,12 @@ export function castingsForCode(code) {
   cat.learned.get(ck)?.forEach((k) => keys.add(own.alias.get(k) || k));
   own.byBase.get(ck)?.forEach((k) => keys.add(k));
   // Wiki list pages repeat the codes of real cars. They only count when nothing better carries the code, or when the user saved a car under that name.
-  const all = [...keys];
+  let all = [...keys];
+  if (prefs.codes === 'car') {
+    // Read from under a car: the model that carries it there wins over a model that only had it on a box. His own cars always stay.
+    const under = all.filter((k) => castingByKey(k)?.bases.has(ck) || cat.learned.get(ck)?.includes(k) || own.byKey.has(k));
+    if (under.some((k) => castingByKey(k)?.bases.has(ck))) all = under;
+  }
   const real = all.filter((k) => castingByKey(k)?.kind !== 'list' || own.byKey.has(k));
   return real.length ? real : all;
 }

@@ -6,10 +6,11 @@ import { classifyType } from '../shared/classify.js';
 import { t, tl, setLang, fmtDate } from './i18n.js';
 import { cat, syncCatalogue } from './catalogue.js';
 import { own, searchCastings, matchOcr, ocrGuess, baseClues, castingByKey, variantsOf, ownedOf, verdict, sharedCode, castingsForCode, modelKey } from './search.js';
-import { S, opt, addOwned, saveOwned, removeOwned, makeSnap, saveProfile, switchProfile, createProfile, deleteProfile } from './store.js';
+import { S, opt, applyCodes, addOwned, saveOwned, removeOwned, makeSnap, saveProfile, switchProfile, createProfile, deleteProfile } from './store.js';
 import { versionsHTML, nearHTML } from './versions.js';
 import { progress } from './series.js';
 import { srcOf, changeVersion } from './refresh.js';
+import { MODES, codeKind, mode, showCar, showBox, tc, carCode, unconfirmed, typedCarCode } from './codes.js';
 import { rarityBreakdown, BASE_POINTS, TIERS } from './rarity.js';
 import { addMissing } from './missing.js';
 import { readPhoto, readScan } from './photo.js';
@@ -25,7 +26,7 @@ const years = (c) => (c.y1 ? (c.y0 === c.y1 ? `${c.y0}` : `${c.y0}–${c.y1}`) :
 
 /* =============================== ADD FLOW =============================== */
 export function openAdd(pre = {}) {
-  A = { sep: false, step: 'search', q: pre.q || '', key: pre.key || null, cf: pre.cf || '', ser: pre.ser || '', photo: '', draft: null, edit: null, ocr: '', prod: pre.prod || '', made: pre.made || '' };
+  A = { sep: false, step: 'search', q: pre.q || '', key: pre.key || null, cf: pre.cf || '', ser: pre.ser || '', photo: '', draft: null, edit: null, ocr: '', prod: pre.prod || '', made: pre.made || '', code: pre.code || '' };
   openSheet(searchHTML(), { onClose: () => { A = null; } });
   const chosen = pre.vid && cat.byId.get(pre.vid);
   if (chosen) { A.casting = castingByKey(chosen.k); openVariant(chosen); } else if (pre.key) pickCasting(pre.key);
@@ -36,7 +37,7 @@ const codeLike = (q) => (/\d/.test(q) && !/\s/.test(q.trim()) && q.trim().length
 /** Nothing found: say why, and offer the manual route with the typed code already filled in. */
 function notFoundHTML() {
   const code = codeLike(A.q);
-  return `${nearHTML(A.q, 'add-code')}<div class="card nf"><b>${esc(t('add.nf.title', { q: A.q.trim() }))}</b><p class="mu">${esc(t('add.nf.why'))}</p>
+  return `${nearHTML(A.q, 'add-code')}<div class="card nf"><b>${esc(t('add.nf.title', { q: A.q.trim() }))}</b><p class="mu">${esc(t('add.nf.why'))}</p>${mode() === 'car' ? `<p class="mu">${esc(t('code.tryBox'))}</p>` : ''}
   <button type="button" class="btn primary" data-act="add-manual">${esc(code ? t('add.nf.btnCode', { c: code }) : t('add.nf.btn'))}</button>
   <button type="button" class="btn s" data-act="miss-report" data-q="${esc(A.q.trim())}">${esc(t('miss.report'))}</button></div>`;
 }
@@ -46,7 +47,7 @@ function resultRows() {
   // so an exact-code hit is never cut down to the first few.
   const shared = A.q ? sharedCode(A.q) : 0;
   const list = A.q ? searchCastings(A.q, Math.max(7, Math.min(30, shared))) : [];
-  if (!list.length) return A.q ? notFoundHTML() : `<p class="mu">${esc(t('add.hint'))}</p>`;
+  if (!list.length) return A.q ? notFoundHTML() : `<p class="mu">${esc(tc('hint'))}</p>`;
   const hint = shared > 1 ? `<p class="small">${esc(t('add.sharedCode', { n: shared }))}</p>` : '';
   return hint + list.map((c) => {
     const mine = ownedOf(c.key);
@@ -58,9 +59,9 @@ function resultRows() {
 
 function searchHTML() {
   return `<p class="stepl">${esc(t('add.s1'))}</p><h2>${esc(t('add.title'))}</h2>
-  <input id="add-q" class="search" data-in="add-q" placeholder="${esc(t('add.ph'))}" value="${esc(A.q)}" autocomplete="off" autocapitalize="characters" enterkeyhint="search">
+  <input id="add-q" class="search" data-in="add-q" placeholder="${esc(tc('ph'))}" value="${esc(A.q)}" autocomplete="off" autocapitalize="characters" enterkeyhint="search">
   <div class="row wrap">
-    <label class="btn s file">📷 ${esc(t('add.scan'))}<input type="file" accept="image/*" class="vh" data-ch="add-ocr"></label>
+    <label class="btn s file">📷 ${esc(tc('scan'))}<input type="file" accept="image/*" class="vh" data-ch="add-ocr"></label>
     <label class="btn s file">🚗 ${esc(t('add.carPhoto'))}<input type="file" accept="image/*" class="vh" data-ch="add-carphoto"></label>
   </div>
   ${A.cf ? `<p class="mu">${dot(A.cf)} ${esc(t('add.colourDetected', { c: cname(A.cf) }))}</p>` : ''}
@@ -68,7 +69,7 @@ function searchHTML() {
   <div class="card manualcta"><b>${esc(t('add.cantFind'))}</b><p class="mu">${esc(t('add.cantFindText'))}</p><button type="button" class="btn s" data-act="add-manual">${esc(t('add.manual'))}</button></div>`;
 }
 
-ins['add-q'] = (el) => { if (!A) return; A.q = el.value; $('#add-res').innerHTML = resultRows(); };
+ins['add-q'] = (el) => { if (!A) return; A.q = el.value; A.code = ''; $('#add-res').innerHTML = resultRows(); };
 
 chs['add-carphoto'] = async (el) => {
   const f = el.files[0]; if (!f || !A) return;
@@ -94,11 +95,11 @@ chs['add-ocr'] = async (el) => {
       const g = A.guess; const got = [g.code && `${t('f.toy')}: ${g.code}`, g.names[0] && `${t('f.name')}: ${g.names[0]}`].filter(Boolean).join(' · ');
       box.innerHTML = `<p class="mu">${esc(t('ocr.nomatch'))}</p>${got ? `<div class="card nf"><b>${esc(t('add.ocrGot'))}</b><p class="mu">${esc(got)}</p><button type="button" class="btn primary" data-act="add-manual">${esc(t('add.ocrBtn'))}</button></div>` : ''}<pre class="ocr">${esc(text.trim().slice(0, 300))}</pre>`; return;
     }
-    box.innerHTML = `<p class="mu">${esc(t(hits[0].sure ? 'ocr.found' : 'ocr.which'))}</p>` + hits.map((c) => `<button type="button" class="card row it" data-act="add-pick" data-key="${esc(c.key)}"><span class="g"><b>${esc(c.name)}</b><span class="mu">${esc([mk(c), years(c)].filter(Boolean).join(' · '))}</span></span><span class="chip">${c.sure ? '✓' : '~'}</span></button>`).join('');
+    box.innerHTML = `<p class="mu">${esc(t(hits[0].sure ? 'ocr.found' : 'ocr.which'))}</p>` + hits.map((c) => `<button type="button" class="card row it" data-act="add-pick" data-key="${esc(c.key)}" data-code="${c.why === 'name' ? '' : esc(c.why)}"><span class="g"><b>${esc(c.name)}</b><span class="mu">${esc([mk(c), years(c)].filter(Boolean).join(' · '))}</span></span><span class="chip">${c.sure ? '✓' : '~'}</span></button>`).join('');
   } catch (e) { if (e?.message !== 'stale') toast(t('ocr.unavailable'), 4000); }
 };
 
-acts['add-pick'] = (el) => pickCasting(el.dataset.key);
+acts['add-pick'] = (el) => { if (el.dataset.code) A.code = el.dataset.code; pickCasting(el.dataset.key); };
 acts['add-code'] = (el) => { A.q = el.dataset.code; setSheet(searchHTML()); };
 
 function pickCasting(key) {
@@ -115,7 +116,8 @@ function pickCasting(key) {
   // Not when the car was sold again since: the code of the first release is then also stamped under every later one
   // (GRX89 is the red BMW M3 GT2 of 2021, and also the base of the orange one of 2024), so only he can tell which it is.
   const again = exact.length === 1 && vs.some((v) => v.id !== exact[0].id && (!v.y || v.y >= exact[0].y));
-  const only = vs.length === 1 ? vs[0] : (exact.length === 1 && !again && !sharesTypedBase(vs) ? exact[0] : null);
+  const box = codeKind(A.q, key) === 'box' && castingByKey(key).bases.size > 0;
+  const only = vs.length === 1 ? vs[0] : ((showBox() || box) && exact.length === 1 && (box || !again) && !sharesTypedBase(vs) ? exact[0] : null);
   if (only) return openVariant(only);
   A.step = 'variants';
   setSheet(variantsHTML());
@@ -135,19 +137,26 @@ function sharesTypedBase(vs) {
 function variantsHTML() {
   const c = A.casting;
   const vs = variantsOf(A.key);
+  const kind = codeKind(A.code || A.q, A.key); const under = kind === 'car' && (mode() === 'car' || sharesTypedBase(vs)) ? codeKey(A.code || A.q) : '';
   return `<button type="button" class="link" data-act="add-back">‹ ${esc(t('back'))}</button>
-  <p class="stepl">${esc(t('add.s2'))}</p><h2>${esc(c.name)}</h2><p class="mu">${esc(sharesTypedBase(vs) ? t('add.whyPick', { c: codeKey(A.q), n: vs.length }) : exactToyMatches(vs).length ? t('add.cardOrBase', { c: codeKey(A.q) }) : t('add.pickVariant', { n: vs.length }))}</p>
-  ${versionsHTML({ key: A.key, cf: A.cf, q: A.q, act: 'add-variant', famAct: 'add-vcf', prod: A.prod, made: A.made })}
+  <p class="stepl">${esc(t('add.s2'))}</p><h2>${esc(c.name)}</h2><p class="mu">${esc(under ? t('add.whyPick', { c: under, n: vs.length }) : kind === 'box' && mode() === 'car' ? t('code.isBox', { c: codeKey(A.q) }) : showBox() && exactToyMatches(vs).length ? t('add.cardOrBase', { c: codeKey(A.q) }) : t('add.pickVariant', { n: vs.length }))}</p>
+  ${opt('prod') && vs.length > 1 ? batchField('add-batch', A.prod) : ''}
+  <div id="add-vers" class="stack">${addVersions()}</div>
   <button type="button" class="btn s" data-act="add-notlisted">${esc(t('add.notListed'))}</button>`;
 }
+const addVersions = () => versionsHTML({ key: A.key, cf: A.cf, q: A.q, act: 'add-variant', famAct: 'add-vcf', prod: A.prod, made: A.made });
+/** The batch is under every car and tells the year it was made: the quickest way to the right version without the box. */
+const batchField = (id, val) => `${field(id, t('chk.prod'), val || '', `class="mono" data-in="${id}" autocapitalize="characters" autocomplete="off" placeholder="U03A"`)}<p class="mu small">${esc(t('code.batchHelp'))}</p>`;
+ins['add-batch'] = (el) => { A.prod = el.value; $('#add-vers').innerHTML = addVersions(); };
 acts['add-back'] = () => { A.step = 'search'; setSheet(searchHTML()); };
 acts['add-vcf'] = (el) => { A.cf = A.cf === el.dataset.v ? '' : el.dataset.v; setSheet(variantsHTML()); };
-acts['add-notlisted'] = () => startForm({ name: A.casting.name, base: [...A.casting.bases][0] || '', cf: A.cf }, { manual: true });
+acts['add-notlisted'] = () => startForm({ name: A.casting.name, base: typedCarCode(A.code || A.q, A.key) || [...A.casting.bases][0] || '', cf: A.cf }, { manual: true });
 acts['add-manual'] = () => {
   // Typed text wins; otherwise use what was read from the scanned card (code + most likely name). Both stay editable.
   const g = A.ocr ? (A.guess || ocrGuess(A.ocr)) : null;
   const typed = A.q && !/\d/.test(A.q) ? A.q.trim() : '';
-  startForm({ name: typed || g?.names?.[0] || '', toy: codeLike(A.q) || g?.code || '', cf: A.cf }, { manual: true });
+  const code = codeLike(A.q) || g?.code || '';
+  startForm({ name: typed || g?.names?.[0] || '', [mode() === 'car' ? 'base' : 'toy']: code, cf: A.cf }, { manual: true });
   A.names = typed ? [] : (g?.names || []);
   if (A.names.length) { const box = $('#f-ocr'); if (box) box.innerHTML = ocrChips(); }
 };
@@ -155,7 +164,7 @@ const ocrChips = () => `<p class="mu small">${esc(t('add.ocrRead'))}</p><div cla
 acts['f-usetext'] = (el) => { const f = $('#f-name'); if (f) { f.value = el.dataset.name; refreshDup(); } };
 function openVariant(v) {
   // Picking a version is picking its colour: both the family and the exact name come from that row, and stay editable.
-  startForm({ name: v.name, col: v.col || '', cf: v.cf || A.cf || '', wikiCol: v.col || '', wikiCf: v.cf || '', ser: v.ser, y: v.y, cy: v.cy, toy: v.toy, base: v.base, num: v.num, ty: v.ty, tp: v.tp, wh: v.wh, made: v.made, alt: v.cn }, { vid: v.id });
+  startForm({ name: v.name, col: v.col || '', cf: v.cf || A.cf || '', wikiCol: v.col || '', wikiCf: v.cf || '', ser: v.ser, y: v.y, cy: v.cy, toy: v.toy, base: typedCarCode(A.code || A.q, v.k, v) || v.base, num: v.num, ty: v.ty, tp: v.tp, wh: v.wh, made: v.made, alt: v.cn }, { vid: v.id });
 }
 acts['add-variant'] = (el) => {
   const v = cat.byId.get(el.dataset.id); if (!v) return;
@@ -176,10 +185,10 @@ function formHTML() {
   const picked = (d.ser || d.y) ? [d.ser, d.y || ''].filter(Boolean).join(' · ') : '';
   // 1) which car
   const car = locked
-    ? `<div class="card row"><div class="g"><b>${esc(d.name)}</b><div class="mu">${esc(picked)}</div></div>${d.toy ? `<span class="chip mono">${esc(d.toy)}</span>` : ''}</div>`
+    ? `<div class="card row"><div class="g"><b>${esc(d.name)}</b><div class="mu">${esc(picked)}</div></div>${showBox() && d.toy ? `<span class="chip mono">${esc(d.toy)}</span>` : ''}</div>${showCar() ? field('f-base', t('f.base'), d.base, 'class="mono" autocapitalize="characters"') : ''}`
     : `${field('f-name', t('f.name'), d.name, 'data-in="f-dup" autocomplete="off" placeholder="Bugatti Veyron"')}<div id="f-ocr"></div><div id="f-sugg"></div>
-       <div class="grid2">${field('f-toy', t('f.toy'), d.toy, 'class="mono" autocapitalize="characters" data-in="f-basefill" placeholder="HNT17"')}${field('f-base', t('f.base'), d.base, 'class="mono" autocapitalize="characters" data-in="f-basefill"')}</div>
-       <p class="mu small">${esc(t('add.codesHelp'))}</p>`;
+       <div class="${mode() === 'both' ? 'grid2' : 'stack'}">${showCar() ? field('f-base', t('f.base'), d.base, 'class="mono" autocapitalize="characters" data-in="f-basefill" placeholder="HNT17"') : ''}${field('f-toy', t(showBox() ? 'f.toy' : 'code.boxOpt'), d.toy, 'class="mono" autocapitalize="characters" data-in="f-basefill"')}</div>
+       <p class="mu small">${esc(tc('help'))}</p>`;
   // 2) colour: named chips, never bare circles
   const colour = `<div class="fieldlab">${esc(t('f.colour'))}</div><p class="mu">${esc(t(locked && d.wikiCol ? 'add.colourFromDb' : 'add.pickColour'))}</p>${palettePicker(d.cf, 'f-col', t('f.colour'), true)}
        ${locked && d.wikiCol ? `<p class="mu">${esc(t('add.wikiColour', { c: d.wikiCol }))}</p>` : ''}${field('f-colname', t('f.colourName'), d.col, '')}`;
@@ -191,9 +200,9 @@ function formHTML() {
   // From the catalogue: shown so they can be checked, not edited. Editing is for cars added by
   // hand and for the edit screen of a car already in the collection.
   const moreCar = locked
-    ? `<dl class="kv">${ro(t('f.series'), d.ser)}${ro(t('f.num'), d.num)}${ro(t('f.year'), d.y || '')}${ro(t('f.castYear'), d.cy || '')}${ro(t('type'), d.ty ? typeLabel(d.ty) : '')}${ro(t('f.toy'), d.toy)}${ro(t('f.base'), d.base)}${ro(t('f.made'), d.made)}${ro(t('cmp.wheels'), d.wh)}${ro(t('cmp.deco'), d.tp)}</dl>
+    ? `<dl class="kv">${ro(t('f.series'), d.ser)}${ro(t('f.num'), d.num)}${ro(t('f.year'), d.y || '')}${ro(t('f.castYear'), d.cy || '')}${ro(t('type'), d.ty ? typeLabel(d.ty) : '')}${showBox() ? ro(t('f.toy'), d.toy) : ''}${ro(t('f.made'), d.made)}${ro(t('cmp.wheels'), d.wh)}${ro(t('cmp.deco'), d.tp)}</dl>
        <p class="mu small">${esc(t('add.fromCatalogue'))}</p>
-       ${!d.base ? field('f-base', t('f.baseLearn'), '', 'class="mono" autocapitalize="characters"') : ''}`
+       `
     : `<div class="grid2">${field('f-ser', t('f.series'), d.ser, 'data-in="f-dup"')}${field('f-y', t('f.year'), d.y || '', 'inputmode="numeric"')}</div>
        <div class="grid2">${field('f-cy', t('f.castYear'), d.cy || '', 'inputmode="numeric"')}${field('f-made', t('f.made'), d.made, 'list="countries"')}</div>
        <label class="field"><span>${esc(t('type'))}</span><select id="f-ty"><option value="">${esc(t('f.typeAuto'))}</option>${typeOptions(d.ty)}</select></label>
@@ -214,11 +223,11 @@ acts['add-back2'] = () => { if (A.key && variantsOf(A.key).length && !A.manual) 
 function readForm() {
   const d = A.draft; const g = (id) => ($('#' + id)?.value ?? '').trim();
   if (!A.vid || A.edit) {
-    d.name = g('f-name') || d.name; d.base = g('f-base'); d.toy = g('f-toy'); d.col = g('f-colname'); d.ser = g('f-ser');
+    d.name = g('f-name') || d.name; if ($('#f-base')) d.base = g('f-base'); if ($('#f-toy')) d.toy = g('f-toy'); d.col = g('f-colname'); d.ser = g('f-ser');
     d.y = Number(g('f-y')) || 0; d.cy = Number(g('f-cy')) || 0; d.made = g('f-made'); d.ty = $('#f-ty')?.value || '';
     if (!d.cf && d.col) d.cf = colorFamily(d.col);
   } else {
-    if (!d.base) d.base = g('f-base');
+    if ($('#f-base')) d.base = g('f-base');
     d.col = g('f-colname'); if (!d.cf && d.col) d.cf = colorFamily(d.col);
   }
   return { prod: g('f-prod'), qty: Math.max(1, Number(g('f-qty')) || 1), st: $('#f-st')?.value || 'loose', loc: g('f-loc'), note: g('f-note'), bm: $('#f-bm')?.value || '' };
@@ -306,14 +315,15 @@ function completedSet() {
 function carHTML(o) {
   const s = o.snap; const model = modelKey(o); const sibs = variantsOf(model);
   const r = rarityBreakdown(s);
-  const rows = [[t('f.base'), s.base], [t('f.toy'), s.toy], [t('f.alt'), s.alt], [t('f.series'), s.ser], [t('f.year'), s.y || ''], [t('f.castYear'), s.cy ? `© ${s.cy}` : ''], [t('f.made'), s.made], [t('f.prod'), opt('prod') ? o.prod : ''], [t('f.num'), s.num], [t('type'), typeLabel(s.ty)], [t('cmp.deco'), s.tp], [t('cmp.wheels'), s.wh]].filter((x) => x[1]);
+  const rows = [...(showBox() || (!o.vid && s.toy && s.toy !== s.base) ? [[t('f.toy'), s.toy]] : []), [t('f.alt'), s.alt], [t('f.series'), s.ser], [t('f.year'), s.y || ''], [t('f.castYear'), s.cy ? `© ${s.cy}` : ''], [t('f.made'), s.made], [t('f.prod'), opt('prod') ? o.prod : ''], [t('f.num'), s.num], [t('type'), typeLabel(s.ty)], [t('cmp.deco'), s.tp], [t('cmp.wheels'), s.wh]].filter((x) => x[1]);
   const mine = ownedOf(model).filter((x) => x.id !== o.id);
   return `<div class="hero" id="hero">${o.photo ? `<img src="${o.photo}" alt="" class="heroimg">` : dot(s.cf, 'xl')}</div>
   <h2>${esc(s.name)}</h2>
-  <div class="row wrap">${s.base ? `<span class="chip mono">${esc(s.base)}</span>` : ''}${dot(s.cf)}<span class="mu">${esc(s.col || cname(s.cf))}</span>${pill(s)}${traits(s, o.bm)}</div>
+  <div class="row wrap">${carCode(o) ? `<span class="chip mono">${esc(carCode(o))}</span>` : ''}${dot(s.cf)}<span class="mu">${esc(s.col || cname(s.cf))}</span>${pill(s)}${traits(s, o.bm)}</div>
   <dl class="kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
   <div class="card row"><b class="g">${esc(t('f.qty'))}</b><button type="button" class="pl" data-act="car-qty" data-id="${o.id}" data-d="-1" aria-label="−">−</button><b class="big">${o.qty}</b><button type="button" class="pl" data-act="car-qty" data-id="${o.id}" data-d="1" aria-label="+">+</button></div>
   ${o.qty > 1 ? `<p class="warn">⚠ ${esc(t('car.dupWarn'))}</p>` : ''}
+  ${showCar() ? `<label class="field"><span>${esc(t('f.base'))}</span><input class="mono" autocapitalize="characters" autocomplete="off" value="${esc(s.base)}" data-ch="car-base" data-id="${o.id}"></label>${unconfirmed(o) ? `<p class="mu small">${esc(t('code.fromDb'))}</p>` : ''}` : ''}
   <label class="field"><span>${esc(t('f.loc'))}</span><input value="${esc(o.loc)}" data-ch="car-loc" data-id="${o.id}"></label>
   ${opt('carded') ? `<label class="field"><span>${esc(t('f.status'))}</span><select data-ch="car-st" data-id="${o.id}"><option value="loose" ${o.st !== 'carded' ? 'selected' : ''}>${esc(t('loose'))}</option><option value="carded" ${o.st === 'carded' ? 'selected' : ''}>${esc(t('carded'))}</option></select></label>` : ''}
   ${o.note ? `<p class="mu">${esc(o.note)}</p>` : ''}
@@ -330,6 +340,7 @@ export function openCar(id, fromEl) {
 }
 const rerenderCar = (o) => { setSheet(carHTML(o)); hooks.refresh(); };
 acts['car-qty'] = async (el) => { const o = own.list.find((x) => x.id === el.dataset.id); o.qty = Math.max(1, o.qty + Number(el.dataset.d)); await saveOwned(o); rerenderCar(o); };
+chs['car-base'] = async (el) => { const o = own.list.find((x) => x.id === el.dataset.id); o.snap.base = codeKey(el.value); await saveOwned(o); rerenderCar(o); toast(t('saved')); };
 chs['car-loc'] = async (el) => { const o = own.list.find((x) => x.id === el.dataset.id); o.loc = el.value.trim(); await saveOwned(o); hooks.refresh(); };
 chs['car-st'] = async (el) => { const o = own.list.find((x) => x.id === el.dataset.id); o.st = el.value; await saveOwned(o); hooks.refresh(); };
 acts['car-edit'] = (el) => {
@@ -339,12 +350,16 @@ acts['car-edit'] = (el) => {
 };
 /* Saved as the wrong version (the code under the car is shared by all of them): pick the right one, keep everything else. */
 let cv = null;
-const verHTML = () => { const o = own.list.find((x) => x.id === cv.id); return `<h2>${esc(t('car.ver'))}</h2><p class="mu">${esc(t('car.verHelp'))}</p>${versionsHTML({ key: modelKey(o), cf: cv.cf, vid: o.vid, act: 'car-ver-set', famAct: 'car-ver-cf', prod: o.prod })}`; };
-acts['car-ver'] = (el) => { cv = { id: el.dataset.id, cf: '' }; openSheet(verHTML()); };
+const verHTML = () => { const o = own.list.find((x) => x.id === cv.id); return `<h2>${esc(t('car.ver'))}</h2><p class="mu">${esc(t('car.verHelp'))}</p>${showCar() && o.snap.base ? `<p class="small">${esc(t('add.whyPick', { c: o.snap.base, n: variantsOf(modelKey(o)).length }))}</p>` : ''}${opt('prod') ? batchField('ver-batch', cv.prod) : ''}<div id="ver-list" class="stack">${verList(o)}</div>`; };
+const verList = (o) => versionsHTML({ key: modelKey(o), cf: cv.cf, vid: o.vid, act: 'car-ver-set', famAct: 'car-ver-cf', prod: cv.prod });
+ins['ver-batch'] = (el) => { cv.prod = el.value; $('#ver-list').innerHTML = verList(own.list.find((x) => x.id === cv.id)); };
+acts['car-ver'] = (el) => { cv = { id: el.dataset.id, cf: '', prod: own.list.find((x) => x.id === el.dataset.id)?.prod || '' }; openSheet(verHTML()); };
 acts['car-ver-cf'] = (el) => { cv.cf = cv.cf === el.dataset.v ? '' : el.dataset.v; setSheet(verHTML()); };
 acts['car-ver-set'] = async (el) => {
   const o = own.list.find((x) => x.id === cv.id); const v = cat.byId.get(el.dataset.id); if (!o || !v) return;
-  await changeVersion(o, v); closeSheet(); rerenderCar(o); toast(t('saved'));
+  await changeVersion(o, v);
+  if (codeKey(cv.prod) && codeKey(cv.prod) !== o.prod) { o.prod = codeKey(cv.prod); await saveOwned(o); }
+  closeSheet(); rerenderCar(o); toast(t('saved'));
 };
 let delArm = 0;
 acts['car-del'] = async (el) => {
@@ -394,6 +409,7 @@ function obHTML() {
   } else if (ob === 2) {
     body = `<h2>${esc(t('ob.how'))}</h2>
     ${chipRow(['carded', 'loose', 'both'], (x) => t('how.' + x), [pf.how], 'ob-how')}
+    <div class="fieldlab">${esc(t('code.title'))}</div>${chipRow(MODES, (x) => t('code.mode.' + x), [mode()], 'ob-codes')}<p class="mu">${esc(t('code.explain'))}</p>
     <div class="fieldlab">${esc(t('ob.goal'))}</div>${chipRow(['series', 'models', 'th', 'fun'], (x) => t('goal.' + x), [pf.goal], 'ob-goal')}
     <div class="fieldlab">${esc(t('ob.count'))}</div>${chipRow(['0-25', '26-100', '101-300', '300+'], (x) => x, [pf.count], 'ob-count')}`;
   } else {
@@ -414,6 +430,7 @@ acts['ob-brand'] = (el) => { S.profile.prefs.brands = toggle(S.profile.prefs.bra
 acts['ob-era'] = (el) => { S.profile.prefs.eras = toggle(S.profile.prefs.eras, el.dataset.v); el.classList.toggle('on'); };
 acts['ob-buy'] = (el) => { S.profile.prefs.buy = toggle(S.profile.prefs.buy, el.dataset.v); el.classList.toggle('on'); };
 acts['ob-line'] = (el) => { S.profile.prefs.lines = toggle(S.profile.prefs.lines, el.dataset.v); el.classList.toggle('on'); };
+acts['ob-codes'] = (el) => { S.profile.opts.codes = el.dataset.v; applyCodes(); setSheet(obHTML()); };
 acts['ob-how'] = (el) => { S.profile.prefs.how = el.dataset.v; S.profile.opts.carded = el.dataset.v !== 'loose'; setSheet(obHTML()); };
 acts['ob-goal'] = (el) => { S.profile.prefs.goal = el.dataset.v; setSheet(obHTML()); };
 acts['ob-count'] = (el) => { S.profile.prefs.count = el.dataset.v; setSheet(obHTML()); };

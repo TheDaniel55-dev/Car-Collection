@@ -7,13 +7,16 @@ import { refreshCars } from './refresh.js';
 import { openSheet, closeSheet, toast, $ } from './ui.js';
 import { acts, hooks } from './registry.js';
 import { field, typeOptions } from './common.js';
+import { showBox, showCar } from './codes.js';
 
 const TEXT = [['col', 'f.colourName'], ['ser', 'f.series'], ['num', 'f.num'], ['toy', 'f.toy'], ['base', 'f.base'], ['tp', 'cmp.deco'], ['wh', 'cmp.wheels']];
+
+const fields = () => TEXT.filter(([k]) => (k !== 'toy' || showBox()) && (k !== 'base' || showCar()));
 
 acts['fix-open'] = (el) => {
   const v = cat.byId.get(el.dataset.id); if (!v) return;
   openSheet(`<h2>${esc(t('fix.title'))}</h2><p><b>${esc(v.name)}</b></p><p class="mu">${esc(t('fix.help'))}</p>
-  <div class="stack">${TEXT.map(([k, l]) => field('fx-' + k, t(l), v[k], 'autocomplete="off"')).join('')}${field('fx-y', t('f.year'), v.y || '', 'inputmode="numeric"')}
+  <div class="stack">${fields().map(([k, l]) => field('fx-' + k, t(l), v[k], 'autocomplete="off"')).join('')}${field('fx-y', t('f.year'), v.y || '', 'inputmode="numeric"')}
   <label class="field"><span>${esc(t('type'))}</span><select id="fx-ty">${typeOptions(v.ty || 'm')}</select></label></div>
   <div class="row wrap"><button type="button" class="btn primary" data-act="fix-save" data-id="${esc(v.id)}">${esc(t('save'))}</button>${v.was ? `<button type="button" class="btn s" data-act="fix-reset" data-id="${esc(v.id)}">${esc(t('fix.reset'))}</button>` : ''}</div>`);
 };
@@ -26,7 +29,8 @@ async function store(id, set) {
   closeSheet(); hooks.refresh(); toast(t('saved'));
 }
 acts['fix-save'] = (el) => {
-  const set = Object.fromEntries(TEXT.map(([k]) => [k, $('#fx-' + k).value.trim()]));
+  const v = cat.byId.get(el.dataset.id);
+  const set = Object.fromEntries(TEXT.map(([k]) => [k, $('#fx-' + k)?.value.trim() ?? v[k]])); // a field not shown keeps its value
   const y = Number($('#fx-y').value) || 0;
   return store(el.dataset.id, { ...set, y, ty: $('#fx-ty').value });
 };

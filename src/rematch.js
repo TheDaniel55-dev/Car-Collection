@@ -2,10 +2,10 @@
 // the real entry. This finds those matches and fills in what the user never had: series, line,
 // year, number. The colour and the name stay as the user wrote them.
 import { cat } from './catalogue.js';
-import { own, variantsOf } from './search.js';
+import { own, variantsOf, prefs } from './search.js';
 import { saveOwned } from './store.js';
 import * as db from './db.js';
-import { codeKey } from '../shared/text.js';
+import { codeKey, splitCodes } from '../shared/text.js';
 
 const FILL = ['ser', 'num', 'tp', 'wh', 'made', 'alt', 'toy', 'base'];
 let skip = new Set();
@@ -27,7 +27,10 @@ function candidatesFor(s) {
   const narrow = (f) => { const n = vs.filter(f); if (n.length) vs = n; };
   if (s.cf) narrow((v) => v.cf === s.cf);
   if (s.y) narrow((v) => v.y === s.y);
-  if (codeKey(s.toy).length >= 4) narrow((v) => codeKey(v.toy) === codeKey(s.toy));
+  // A box code names the version. In 'under the car' mode a lone code may really be the one under the car, which never does;
+  // next to a different code under the car it can only be from the box (a new car he added before the database had it).
+  const toy = codeKey(s.toy); const base = codeKey(s.base);
+  if (toy.length >= 4 && (prefs.codes !== 'car' || (base && base !== toy))) narrow((v) => splitCodes(v.toy).includes(toy));
   return vs;
 }
 

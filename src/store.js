@@ -4,7 +4,7 @@ import { castKey, norm, codeKey, splitAlt } from '../shared/text.js';
 import { colorFamily } from '../shared/colors.js';
 import { classifyType } from '../shared/classify.js';
 import { cat, learnCode } from './catalogue.js';
-import { indexOwned, own } from './search.js';
+import { indexOwned, own, prefs } from './search.js';
 
 export const S = {
   profile: null, profiles: [], tab: 'col', shop: false,
@@ -58,13 +58,18 @@ export async function migrateAlt(list, profile) {
   return n;
 }
 
+/** Which code he uses. Not chosen yet: the one under the car, because every car has it and the box is usually gone. */
+export const applyCodes = () => { prefs.codes = ['car', 'box', 'both'].includes(S.profile?.opts?.codes) ? S.profile.opts.codes : 'car'; };
+
 export async function reloadOwned() {
+  applyCodes();
   const list = (await db.getAllBy('owned', 'pid', S.profile.id)).sort((a, b) => (a.added || 0) - (b.added || 0));
   await migrateAlt(list, S.profile);
   indexOwned(list);
 }
 
 export const saveProfile = async () => {
+  applyCodes();
   await db.put('profiles', S.profile);
   LS.set('cc.theme', `${S.profile.theme}|${S.profile.mode}`);
 };

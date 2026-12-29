@@ -38,3 +38,6 @@ Name, colour, quantity, batch, place, note, photo, status and base material are 
 
 Settings kept in the `meta` store: `fixes` (corrections to catalogue rows, tied to model + card code + colour, never to the row id),
 `refreshSeen:<profile>`, `refreshUndo:<profile>`, `known:<profile>` (versions that existed before the last update).
+
+`opts.codes` in the profile: `car` (default), `box` or `both` - which code the user reads. Both codes stay stored: `snap.base` is the one
+under the car (the same on every version of a model, never replaced by the database once set), `snap.toy` the one on the box.

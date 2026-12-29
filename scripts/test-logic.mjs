@@ -491,5 +491,31 @@ await ok('own a car, type any of its codes: never BUY', () => {
   }
   assert.ok(checked > 5000, 'checked ' + checked); S.indexOwned([]);
 });
+console.log('two codes: under the car and on the box');
+await ok('the code under the car names the model, never the version; a box code is recognised as one', async () => {
+  const K = await L('/src/codes.js'); const { versionsHTML } = await L('/src/versions.js'); const Rm = await L('/src/rematch.js');
+  const V = (id, col, y, toy, base) => cat.rowToVariant([id, 'Test Sprint', toy, col, 'S' + y, y, 'p', '', base, '', 'RR5SP', '', 'Thailand']);
+  const a = [V('k1', 'Red', 2016, 'QQD51', 'QQD51'), V('k2', 'Orange', 2023, 'QQK29', 'QQD51'), V('k3', 'Orange', 2025, 'QQM04', 'QQD51')];
+  const O = (id, col, y, toy) => cat.rowToVariant([id, 'Test Retool', toy, col, 'S' + y, y, 'm', '', 'V5293']); const b = [O('r1', 'Red', 2021, 'QQG89'), O('r2', 'Orange', 2024, 'QQH78')];
+  upd([...a, ...b], 60); await put([]); const k = a[0].k; S.prefs.codes = 'car';
+  assert.equal(K.codeKind('QQD51', k), 'car'); assert.equal(K.codeKind('QQK29', k), 'box'); assert.equal(K.typedCarCode('QQK29', k), ''); assert.equal(K.typedCarCode('test sprint', k), '');
+  assert.equal(K.typedCarCode('QQG89', b[0].k, b[1]), 'QQG89', 'the database only has the old V5293'); assert.equal(K.typedCarCode('QQG89', b[0].k, b[0]), 'QQG89');
+  const h = versionsHTML({ key: k, q: 'QQD51', act: 'x', famAct: 'y' }); for (const c of ['QQK29', 'QQM04', 'QQD51']) assert.ok(!h.includes(c), 'no box code in his way: ' + c);
+  assert.ok(versionsHTML({ key: k, q: 'QQK29', act: 'x', famAct: 'y' }).includes('QQK29'), 'unless that is what he typed');
+  S.prefs.codes = 'box'; assert.ok(versionsHTML({ key: k, act: 'x', famAct: 'y' }).includes('QQK29')); assert.equal(K.typedCarCode('QQD51', k), '');
+  S.prefs.codes = 'car'; S.indexOwned([{ id: 'h', vid: null, qty: 1, prod: '', snap: St.makeSnap({ name: 'Test Retool', toy: 'QQG89' }) }]); assert.equal(Rm.proposals().length, 0, 'the code alone does not choose the red one');
+  S.indexOwned([{ id: 'h2', vid: null, qty: 1, prod: '', snap: St.makeSnap({ name: 'My new car', base: 'QQZ11', toy: 'QQH78' }) }]);
+  assert.equal(Rm.proposals()[0]?.variant.id, 'r2', 'the optional box code of a new car links it once the database has it');
+  S.prefs.codes = 'both';
+});
+await ok('the code he reads under his car is never replaced by the database', async () => {
+  const O = (id, col, y, toy) => cat.rowToVariant([id, 'Test Retool', toy, col, 'S' + y, y, 'm', '', 'V5293']); const b = [O('r1', 'Red', 2021, 'QQG89'), O('r2', 'Orange', 2024, 'QQH78')]; upd(b, 61);
+  await put([{ id: 'm', vid: 'r1', qty: 1, prod: '', snap: { ...St.makeSnap(b[0]), base: 'QQG89' } }]);
+  await Rf.refreshCars(); assert.equal(mine('m').snap.base, 'QQG89'); assert.equal(Rf.questions().length, 0, 'and not argued about');
+  await Rf.changeVersion(mine('m'), cat.cat.byId.get('r2')); assert.equal(mine('m').snap.base, 'QQG89'); assert.equal(mine('m').snap.col, 'Orange');
+});
+await ok('no choice made yet: under the car; the choice travels with the profile', async () => {
+  delete St.S.profile.opts.codes; await St.saveProfile(); assert.equal(S.prefs.codes, 'car'); St.S.profile.opts.codes = 'box'; await St.saveProfile(); assert.equal(S.prefs.codes, 'box'); delete St.S.profile.opts.codes; await St.saveProfile();
+});
 await server.close();
 console.log(process.exitCode ? 'FAILED' : `all ${n} logic tests passed`);

@@ -57,6 +57,15 @@ Automat (rulează în `npm test` și `npm run smoke`): chei de traducere EN/RO, 
 4. Serii → o serie → „Adaugă lipsurile la dorințe”. ✔ apar în Dorințe → „Vezi toate”, cu filtru pe serie.
 5. Dorințele de dinainte sunt toate în listă. ✔ același număr.
 
+## 3f. Cele două coduri
+1. Setări → „Ce cod folosești?”. ✔ pornit pe „Sub mașină”.
+2. Verifică → codul de sub o mașină. ✔ modelul corect, scrie că e același la toate versiunile; nu apare niciun cod de cutie.
+3. Scrie lotul. ✔ versiunea din anul potrivit e prima.
+4. Adaugă mașina. ✔ în pagina ei, „Cod sub mașină” e codul scris de tine.
+5. Scrie un cod de pe cutie (ex. HKD29). ✔ spune că e de pe cutie și marchează versiunea lui.
+6. Un cod necunoscut. ✔ îți propune codul de pe cutie; la adăugarea manuală câmpul lui e opțional.
+7. Setări → „Pe cutie” / „Ambele”. ✔ codurile de pe cutii apar din nou.
+
 ## 4. Profile și PIN
 1. Profil nou → colecție separată. Comută între profile. ✔ nu se amestecă.
 2. Setează PIN, închide aplicația. ✔ cere PIN la deschidere.

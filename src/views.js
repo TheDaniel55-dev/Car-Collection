@@ -21,6 +21,7 @@ import { openSheet, setSheet, closeSheet, closeAllSheets, toast, ring, $, $$, bu
 import { acts, ins, chs, hooks } from './registry.js';
 import { dot, thumb, pill, scorePill, palettePicker, field, cname, typeLabel } from './common.js';
 import { openAdd, openCar } from './sheets.js';
+import { MODES, codeKind, mode, showCar, tc, carCode, typedCarCode } from './codes.js';
 import { addWishes, onWishSeries, wished } from './model.js';
 import { cmpHTML } from './compare.js';
 
@@ -98,7 +99,7 @@ function filtered() {
   });
   const by = {
     new: (x, y) => (y.added || 0) - (x.added || 0), name: (x, y) => x.snap.name.localeCompare(y.snap.name),
-    base: (x, y) => (x.snap.base || '~').localeCompare(y.snap.base || '~'), year: (x, y) => (y.snap.cy || y.snap.y) - (x.snap.cy || x.snap.y),
+    base: (x, y) => (carCode(x) || '~').localeCompare(carCode(y) || '~'), year: (x, y) => (y.snap.cy || y.snap.y) - (x.snap.cy || x.snap.y),
     colour: (x, y) => x.snap.cf.localeCompare(y.snap.cf), rarity: (x, y) => rarity(y.snap) - rarity(x.snap),
   }[f.sort] || (() => 0);
   a = a.slice().sort(by);
@@ -110,8 +111,8 @@ function listHTML() {
   if (!a.length) return `<p class="empty">${esc(own.list.length ? t('col.nomatch') : t('col.empty'))}</p>`;
   return a.slice(0, 400).map((o, i) => {
     const s = o.snap; const st = Math.min(i, 12);
-    if (S.f.layout === 'grid') return `<button type="button" class="card gcard it" style="--i:${st}" data-act="open-car" data-id="${o.id}">${thumb(o)}<b class="nm">${esc(s.name)}</b><span class="mu">${esc(s.col || cname(s.cf))}</span>${s.base ? `<span class="chip mono">${esc(s.base)}</span>` : ''}${o.qty > 1 ? `<span class="chip warn">×${o.qty}</span>` : ''}</button>`;
-    return `<button type="button" class="card row it" style="--i:${st}" data-act="open-car" data-id="${o.id}">${thumb(o)}<span class="g"><b class="nm">${esc(s.name)}</b><span class="mu">${esc([s.col || cname(s.cf), s.ser, s.y || s.cy || ''].filter((x) => x && x !== '—').join(' · '))}</span></span><span class="right">${s.base ? `<span class="chip mono">${esc(s.base)}</span>` : ''}${o.qty > 1 ? `<span class="chip warn">×${o.qty}</span>` : ''}${pill(s)}</span></button>`;
+    if (S.f.layout === 'grid') return `<button type="button" class="card gcard it" style="--i:${st}" data-act="open-car" data-id="${o.id}">${thumb(o)}<b class="nm">${esc(s.name)}</b><span class="mu">${esc(s.col || cname(s.cf))}</span>${carCode(o) ? `<span class="chip mono">${esc(carCode(o))}</span>` : ''}${o.qty > 1 ? `<span class="chip warn">×${o.qty}</span>` : ''}</button>`;
+    return `<button type="button" class="card row it" style="--i:${st}" data-act="open-car" data-id="${o.id}">${thumb(o)}<span class="g"><b class="nm">${esc(s.name)}</b><span class="mu">${esc([s.col || cname(s.cf), s.ser, s.y || s.cy || ''].filter((x) => x && x !== '—').join(' · '))}</span></span><span class="right">${carCode(o) ? `<span class="chip mono">${esc(carCode(o))}</span>` : ''}${o.qty > 1 ? `<span class="chip warn">×${o.qty}</span>` : ''}${pill(s)}</span></button>`;
   }).join('');
 }
 
@@ -165,12 +166,12 @@ acts['open-add'] = () => openAdd(S.tab === 'chk' && S.chk.q ? { q: S.chk.q, cf: 
 export function checkHTML() {
   if (S.chkView === 'cmp') return cmpHTML();
   const c = S.chk;
-  return `${S.shop ? '' : hdr(t('chk.title'), t('chk.sub'))}
+  return `${S.shop ? '' : hdr(t('chk.title'), tc('sub'))}
   <div class="row wrap"><button type="button" class="btn s ${S.shop ? 'exit' : ''}" data-act="shop-toggle">${esc(S.shop ? t('shop.exit') : '🛒 ' + t('shop.title'))}</button>${S.shop ? '' : `<button type="button" class="btn s" data-act="cmp-open">⚖ ${esc(t('cmp.open'))}</button>`}</div>
-  <input id="chk-q" class="search ${S.shop ? 'huge' : ''}" data-in="chk-q" data-ch="chk-q" placeholder="${esc(t('chk.ph'))}" value="${esc(c.q)}" autocomplete="off" autocapitalize="characters" enterkeyhint="search" aria-label="${esc(t('chk.ph'))}">
+  <input id="chk-q" class="search ${S.shop ? 'huge' : ''}" data-in="chk-q" data-ch="chk-q" placeholder="${esc(tc('ph'))}" value="${esc(c.q)}" autocomplete="off" autocapitalize="characters" enterkeyhint="search" aria-label="${esc(tc('ph'))}">
   <div class="row wrap ${S.shop ? 'hide-shop' : ''}">
     <label class="btn s file">🚗 ${esc(t('add.carPhoto'))}<input type="file" accept="image/*" class="vh" data-ch="chk-photo"></label>
-    <label class="btn s file">📷 ${esc(t('add.scan'))}<input type="file" accept="image/*" class="vh" data-ch="chk-ocr"></label>
+    <label class="btn s file">📷 ${esc(tc('scan'))}<input type="file" accept="image/*" class="vh" data-ch="chk-ocr"></label>
   </div>
   ${c.photo ? `<img class="preview sm ${S.shop ? 'hide-shop' : ''}" src="${c.photo}" alt="">` : ''}
   ${opt('prod') ? `<div class="${S.shop ? 'hide-shop' : ''}">${field('chk-prod', t('chk.prod'), c.prod, 'class="mono" data-in="chk-prod" autocapitalize="characters" placeholder="U48N"')}</div>` : ''}
@@ -232,7 +233,7 @@ function checkResult() {
   }
   const found = findCars(c.q, c.pick);
   if (!found.length) {
-    return `${nearHTML(c.q, 'chk-code')}<div class="vd amber"><h2>${esc(t('chk.nf'))}</h2><p>${esc(t('chk.nfText'))}</p><button type="button" class="btn light" data-act="open-add">${esc(t('add.manual'))}</button>
+    return `${nearHTML(c.q, 'chk-code')}<div class="vd amber"><h2>${esc(t('chk.nf'))}</h2><p>${esc(t('chk.nfText'))}</p>${mode() === 'car' ? `<p class="small">${esc(t('code.tryBox'))}</p>` : ''}<button type="button" class="btn light" data-act="open-add">${esc(t('add.manual'))}</button>
     <button type="button" class="btn light" data-act="miss-report" data-q="${esc(c.q.trim())}" data-where="check">${esc(t('miss.report'))}</button></div>`;
   }
   const group = codeVerdict(c.q);
@@ -248,18 +249,19 @@ function checkResult() {
   const vars = variantsOf(pick.key);
   const own1 = ownedOf(pick.key);
   const chosen = c.vid && cat.byId.get(c.vid);
+  const typed = typedCarCode(c.code || c.q, pick.key); const isBox = mode() === 'car' && codeKind(c.code || c.q, pick.key) === 'box';
   const msg = t(`v.${v.level}.${v.reason}`, { c: cname(c.cf), cols: v.cols.map(cname).join(', ') });
   if (level === 'red') buzz([60, 40, 60]); else buzz(25);
   const stockOpen = !vars.length || (c.cf && !familiesOf(pick.key).some(([f]) => f === c.cf));
   return `${found.length > 1 ? `${group ? `<p class="small">${esc(t('chk.sharedCode', { n: group.total }))}</p>` : ''}${carChips(found, pick.key)}` : ''}
   <div class="vd ${level}" role="status" aria-live="polite"><h2>${SIGN[level]}${esc(t('v.title.' + level))}</h2><p>${esc(msg)}${v.sameProd ? ' ' + esc(t('v.sameProd')) : ''}</p>
-  <div class="row wrap"><b>${esc(pick.name)}</b>${[...pick.bases].slice(0, 1).map((b) => `<span class="chip mono">${esc(b)}</span>`).join('')}</div>
+  <div class="row wrap"><b>${esc(pick.name)}</b>${showCar() && (typed || [...pick.bases][0]) ? `<span class="chip mono">${esc(typed || [...pick.bases][0])}</span>` : ''}</div>
   ${own1.length ? `<p class="small">${esc(t('chk.youHave'))}:</p><ul class="ownl">${own1.slice(0, 8).map((o) => `<li>${esc(ownedLine(o))}</li>`).join('')}</ul>` : ''}
   ${wished(pick.key, c.cf) && level !== 'red' ? `<p class="small"><b>♥ ${esc(t('chk.wished'))}</b></p>` : ''}
   <div class="row wrap vdbtns"><button type="button" class="btn light" data-act="chk-add">${esc(level === 'red' ? t('chk.addAnyway') : t('add.title'))}</button>
   <button type="button" class="btn light" data-act="wish-add" data-key="${esc(pick.key)}" data-name="${esc(pick.name)}" data-cf="${esc(c.cf || '')}">${isWished(pick.key, c.cf) ? '♥ ' + esc(t('wish.in')) : '♡ ' + esc(t('wish.add'))}</button></div></div>
   ${chosen ? versionDetailHTML(chosen) : ''}
-  <div class="card vpick"><b>${esc(t(vars.length ? 'vp.title' : 'chk.colour'))}</b>${versionsHTML({ key: pick.key, cf: c.cf, vid: c.vid, q: c.q, act: 'chk-variant', famAct: 'chk-col', prod: c.prod, made: c.made })}
+  <div class="card vpick"><b>${esc(t(vars.length ? 'vp.title' : 'chk.colour'))}</b>${typed && vars.length > 1 && mode() === 'car' ? `<p class="mu">${esc(t('add.whyPick', { c: typed, n: vars.length }))}</p>` : isBox ? `<p class="mu">${esc(t('code.isBox', { c: codeKey(c.q) }))}</p>` : ''}${versionsHTML({ key: pick.key, cf: c.cf, vid: c.vid, q: c.q, act: 'chk-variant', famAct: 'chk-col', prod: c.prod, made: c.made })}
   <details class="more" ${stockOpen ? 'open' : ''}><summary>${esc(t('vp.stock'))}</summary>${palettePicker(c.cf, 'chk-col', t('vp.stock'), true)}</details>
   ${vars.length > 1 ? `<button type="button" class="link" data-act="model-open" data-key="${esc(pick.key)}">${esc(t('mod.open'))} ›</button>` : ''}</div>
   ${shopScore(pick, vars)}`;
@@ -289,14 +291,14 @@ acts['chk-recent-clear'] = async () => { S.profile.recent = []; await saveProfil
 
 const redoCheck = () => { const r = $('#chk-res'); if (r) r.innerHTML = checkResult(); $('#fab').hidden = S.shop || !!S.chk.q.trim(); };
 /** What was read from one car's base says nothing about the next car. */
-const dropClues = () => { if (S.chk.scan) Object.assign(S.chk, { prod: '', scan: false }); S.chk.made = ''; const p = $('#chk-prod'); if (p) p.value = S.chk.prod; };
+const dropClues = () => { if (S.chk.scan) Object.assign(S.chk, { prod: '', scan: false }); S.chk.made = ''; S.chk.code = ''; S.chk.codes = null; const p = $('#chk-prod'); if (p) p.value = S.chk.prod; };
 ins['chk-q'] = (el) => { dropClues(); Object.assign(S.chk, { q: el.value, pick: null, vid: null, ser: '', cf: '', opts: null }); redoCheck(); };
 ins['chk-prod'] = (el) => { S.chk.prod = el.value; redoCheck(); };
 acts['chk-col'] = (el) => { S.chk.cf = S.chk.cf === el.dataset.v ? '' : el.dataset.v; S.chk.vid = null; S.chk.ser = ''; redoCheck(); };
 acts['chk-pick'] = (el) => {
   const key = el.dataset.key; const c = S.chk;
   if (!c.q.trim()) { c.q = castingByKey(key)?.name || ''; const i = $('#chk-q'); if (i) i.value = c.q; }
-  Object.assign(c, { pick: key, vid: null, ser: '', cf: '', opts: null }); redoCheck();
+  Object.assign(c, { pick: key, vid: null, ser: '', cf: '', opts: null, code: c.codes?.[key] || '' }); redoCheck();
 };
 acts['chk-code'] = (el) => { dropClues(); Object.assign(S.chk, { q: el.dataset.code, pick: null, vid: null, ser: '', cf: '', opts: null }); hooks.refresh(); };
 acts['chk-variant'] = (el) => {
@@ -308,7 +310,7 @@ acts['chk-variant'] = (el) => {
 };
 acts['chk-add'] = () => {
   // Exactly the car (and version) on the screen, whatever its place in the list.
-  openAdd({ key: currentCar()?.key, cf: S.chk.cf, q: S.chk.q, vid: S.chk.vid, prod: S.chk.prod, made: S.chk.made });
+  openAdd({ key: currentCar()?.key, cf: S.chk.cf, q: S.chk.q, vid: S.chk.vid, prod: S.chk.prod, made: S.chk.made, code: S.chk.code });
 };
 acts['miss-copy'] = async () => {
   const text = missingText();
@@ -333,7 +335,9 @@ chs['chk-ocr'] = async (el) => {
     const text = await recognize(await readScan(f), (p) => toast(t('ocr.reading', { p: Math.round(p * 100) }), 20000));
     const hits = matchOcr(text).filter((h) => h.score >= 38);
     const clue = baseClues(text);
-    Object.assign(S.chk, { prod: clue.batch, made: clue.made, scan: true });
+    // The code read from the base stays with the car it names, even when the name is what goes in the search box.
+    const codes = Object.fromEntries(hits.filter((h) => h.why !== 'name').map((h) => [h.key, h.why]));
+    Object.assign(S.chk, { prod: clue.batch, made: clue.made, scan: true, codes, code: hits[0]?.sure ? codes[hits[0].key] || '' : '' });
     if (!hits.length) { toast(t('ocr.nomatch'), 4000); return; }
     if (hits[0].sure) Object.assign(S.chk, { q: hits[0].name, pick: hits[0].key, vid: null, ser: '', cf: '', opts: null });
     else Object.assign(S.chk, { q: '', pick: null, vid: null, ser: '', cf: '', opts: hits.slice(0, 4).map((h) => h.key) });
@@ -389,7 +393,7 @@ const manualCars = () => own.list.filter((o) => !o.vid);
 function mineHTML() {
   const m = manualCars(); if (!m.length) return '';
   return `<div class="card"><h3>${esc(t('mine.title', { n: m.length }))}</h3><p class="mu">${esc(t('mine.help'))}</p>
-  ${m.slice(0, 30).map((o) => `<button type="button" class="row linkrow pad" data-act="open-car" data-id="${o.id}">${dot(o.snap.cf)}<span class="g">${esc(o.snap.name)} <span class="mu">${esc([o.snap.toy || o.snap.base, o.snap.col || cname(o.snap.cf)].filter(Boolean).join(' · '))}</span></span></button>`).join('')}
+  ${m.slice(0, 30).map((o) => `<button type="button" class="row linkrow pad" data-act="open-car" data-id="${o.id}">${dot(o.snap.cf)}<span class="g">${esc(o.snap.name)} <span class="mu">${esc([carCode(o), o.snap.col || cname(o.snap.cf)].filter(Boolean).join(' · '))}</span></span></button>`).join('')}
   ${m.length > 30 ? `<p class="mu">${esc(t('add.more', { n: m.length - 30 }))}</p>` : ''}
   <button type="button" class="btn s" data-act="mine-export">${esc(t('mine.export'))}</button></div>`;
 }
@@ -459,6 +463,7 @@ export function settingsHTML() {
     <div class="fieldlab">${esc(t('language'))}</div>${seg('lang', [['en', 'English'], ['ro', 'Română']], p.lang, 'set-lang')}
     <div class="fieldlab">${esc(t('theme'))}</div>${seg('theme', ['track', 'purple', 'show', 'neon'].map((x) => [x, t('theme.' + x)]), p.theme, 'set-theme')}
     <div class="fieldlab">${esc(t('mode'))}</div>${seg('mode', [['sys', t('mode.sys')], ['light', t('mode.light')], ['dark', t('mode.dark')]], p.mode, 'set-mode')}</div>
+  <div class="card"><h3>${esc(t('code.title'))}</h3><p class="mu">${esc(t('code.explain'))}</p>${seg('codes', MODES.map((k) => [k, t('code.mode.' + k)]), mode(), 'set-codes')}</div>
   <div class="card"><h3>${esc(t('set.options'))}</h3>
     ${toggleRow('prod', t('opt.prod'), t('opt.prodHelp'), p.opts.prod)}${toggleRow('carded', t('opt.carded'), t('opt.cardedHelp'), p.opts.carded)}${toggleRow('auto', t('opt.auto'), t('opt.autoHelp'), p.opts.auto)}
     <div class="fieldlab">${esc(t('ob.dup'))}</div>${seg('dup', [['exact', t('dup.exact')], ['model', t('dup.model')]], p.opts.dup, 'set-dup')}
@@ -491,6 +496,7 @@ chs['set-name'] = async (el) => { S.profile.name = el.value.trim(); await savePr
 acts['set-lang'] = async (el) => { S.profile.lang = el.dataset.v; await saveProfile(); hooks.setLang(S.profile.lang); hooks.refresh(); };
 acts['set-theme'] = async (el) => { S.profile.theme = el.dataset.v; await saveProfile(); hooks.applyTheme(); hooks.refresh(); };
 acts['set-mode'] = async (el) => { S.profile.mode = el.dataset.v; await saveProfile(); hooks.applyTheme(); hooks.refresh(); };
+acts['set-codes'] = async (el) => { S.profile.opts.codes = el.dataset.v; await saveProfile(); hooks.refresh(); };
 acts['set-dup'] = async (el) => { S.profile.opts.dup = el.dataset.v; await saveProfile(); hooks.refresh(); };
 acts['set-photo'] = async (el) => { S.profile.opts.photo = el.dataset.v; await saveProfile(); hooks.refresh(); };
 chs['opt-toggle'] = async (el) => { S.profile.opts[el.dataset.k] = el.checked; await saveProfile(); hooks.refresh(); };

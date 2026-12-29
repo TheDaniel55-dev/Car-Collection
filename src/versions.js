@@ -6,6 +6,7 @@ import { t } from './i18n.js';
 import { own, variantsOf, nearCodes, versionFit, batchYear } from './search.js';
 import { rarityBreakdown } from './rarity.js';
 import { dot, cname, typeLabel, scorePill, traits } from './common.js';
+import { showBox, showCar, boxCode, codeKind } from './codes.js';
 
 const LIMIT = 40;
 const qtyOf = (vid) => (own.byVid.get(vid) || []).reduce((a, o) => a + o.qty, 0);
@@ -27,7 +28,8 @@ export function versionsHTML({ key, cf = '', vid = null, q = '', act, famAct, pr
   const code = codeKey(q);
   // The code under the car is shared by every version, so it cannot point at one of them; a card code can.
   const isBase = all.some((v) => codeKey(v.base) === code);
-  const onCard = (v) => !isBase && code.length >= 4 && splitCodes(v.toy).includes(code);
+  // Without boxes the mark is still useful when what he typed can only be a box code (a new car, still in its box).
+  const onCard = (v) => (showBox() || codeKind(q, key) === 'box') && !isBase && code.length >= 4 && splitCodes(v.toy).includes(code);
   const year = batchYear(prod);
   const fits = new Map(all.map((v) => [v.id, versionFit(v, { prod, made })])); const fit = (v) => fits.get(v.id);
   const top = Math.max(0, ...fits.values()); const likely = (v) => top > 0 && fit(v) === top && all.some((x) => fit(x) < top);
@@ -39,7 +41,7 @@ export function versionsHTML({ key, cf = '', vid = null, q = '', act, famAct, pr
   list = list.slice().sort((a, b) => fit(b) - fit(a) || (onCard(b) ? 1 : 0) - (onCard(a) ? 1 : 0) || (b.y || 0) - (a.y || 0));
   const rows = list.slice(0, LIMIT).map((v) => {
     const n = qtyOf(v.id); const on = v.id === vid;
-    return `<button type="button" class="card row it vrow ${on ? 'sel' : ''} ${onCard(v) ? 'hl' : ''}" data-act="${act}" data-id="${esc(v.id)}" aria-pressed="${on}">${dot(v.cf, 'lg', v.cf2)}<span class="g"><b>${esc(v.col || t('add.colourUnknown'))}</b><span class="mu">${esc([v.y || '', v.ser, typeLabel(v.ty)].filter(Boolean).join(' · '))}</span>${v.tp || v.wh || v.cn ? `<span class="mu deco">${esc([v.cn, v.tp, v.wh].filter(Boolean).join(' · '))}</span>` : ''}</span><span class="right">${v.toy ? `<span class="chip mono">${esc(splitCodes(v.toy)[0] || v.toy)}</span>` : ''}${onCard(v) ? `<span class="chip">${esc(t('add.onCard'))}</span>` : ''}${likely(v) ? `<span class="chip ok">${esc(t('vp.likely'))}</span>` : ''}${n ? `<span class="chip ok">✓ ×${n}</span>` : ''}</span></button>`;
+    return `<button type="button" class="card row it vrow ${on ? 'sel' : ''} ${onCard(v) ? 'hl' : ''}" data-act="${act}" data-id="${esc(v.id)}" aria-pressed="${on}">${dot(v.cf, 'lg', v.cf2)}<span class="g"><b>${esc(v.col || t('add.colourUnknown'))}</b><span class="mu">${esc([v.y || '', v.ser, typeLabel(v.ty)].filter(Boolean).join(' · '))}</span>${v.tp || v.wh || v.cn ? `<span class="mu deco">${esc([v.cn, v.tp, v.wh].filter(Boolean).join(' · '))}</span>` : ''}</span><span class="right">${boxCode(v) || onCard(v) ? `<span class="chip mono">${esc(boxCode(v) || code)}</span>` : ''}${onCard(v) ? `<span class="chip">${esc(t('add.onCard'))}</span>` : ''}${likely(v) ? `<span class="chip ok">${esc(t('vp.likely'))}</span>` : ''}${n ? `<span class="chip ok">✓ ×${n}</span>` : ''}</span></button>`;
   }).join('');
   return `${clue ? `<p class="small">${esc(clue)}</p>` : ''}${chips}<p class="mu">${esc(known ? t('vp.inColour', { n: list.length, c: cname(cf) }) : t('vp.all', { n: all.length }))}</p><div class="stack">${rows}</div>${list.length > LIMIT ? `<p class="mu">${esc(t('vp.more', { n: list.length - LIMIT }))}</p>` : ''}`;
 }
@@ -48,7 +50,7 @@ export function versionsHTML({ key, cf = '', vid = null, q = '', act, famAct, pr
 export function versionDetailHTML(v) {
   const r = rarityBreakdown({ ...v, key: v.k });
   const n = qtyOf(v.id);
-  const rows = [['f.colourName', v.col], ['f.series', v.ser], ['f.num', v.num], ['f.year', v.y || ''], ['type', typeLabel(v.ty)], ['cmp.deco', v.tp], ['cmp.wheels', v.wh], ['f.made', v.made], ['f.toy', v.toy], ['f.base', v.base]];
+  const rows = [['f.colourName', v.col], ['f.series', v.ser], ['f.num', v.num], ['f.year', v.y || ''], ['type', typeLabel(v.ty)], ['cmp.deco', v.tp], ['cmp.wheels', v.wh], ['f.made', v.made], ...(showBox() ? [['f.toy', v.toy]] : []), ...(showCar() ? [['f.base', v.base]] : [])];
   return `<div class="card vdetail"><div class="row">${dot(v.cf, 'lg', v.cf2)}<b class="g">${esc(v.name)}</b>${scorePill(r)}</div>${traits(v) ? `<div class="row wrap">${traits(v)}</div>` : ''}
   <dl class="kv">${rows.map(([k, x]) => `<dt>${esc(t(k))}</dt><dd class="${x ? '' : 'mu'}">${esc(x || t('vp.unknown'))}</dd>`).join('')}</dl>${n ? `<p class="small">✓ ${esc(t('chk.youHave'))} ×${n}</p>` : ''}
   <div class="row wrap">${v.was ? `<span class="chip">✎ ${esc(t('fix.mine'))}</span>` : ''}<button type="button" class="link" data-act="fix-open" data-id="${esc(v.id)}">${esc(t('fix.open'))}</button></div></div>`;

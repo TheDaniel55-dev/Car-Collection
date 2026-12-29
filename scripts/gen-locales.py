@@ -27,9 +27,7 @@ V=[('red.variant','You own this exact variant.','Ai deja exact această variant�
 for k,e,r in V: a('v.'+k,e,r)
 a('v.sameProd','Same production batch.','Același lot de producție.')
 a('add.fab','Add','Adaugă'); a('add.title','Add a car','Adaugă o mașină')
-a('add.ph','Casting code or name (e.g. GRX20, Supra)','Cod sau nume (ex. GRX20, Supra)')
-a('add.hint','The code is on the underside of the car or on the card. Works offline.','Codul e pe partea de jos a mașinii sau pe card. Merge și fără internet.')
-a('add.scan','Scan base / card','Scanează baza / cardul'); a('add.carPhoto','Photo of the car','Poza mașinii'); a('add.manual','Add manually','Adaugă manual')
+a('add.carPhoto','Photo of the car','Poza mașinii'); a('add.manual','Add manually','Adaugă manual')
 a('add.notListed','Not listed? Add it manually','Nu e în listă? Adaug-o manual')
 a('add.none','No match in the database.','Nicio potrivire în baza de date.')
 a('add.details','Details','Detalii'); a('add.yours','added by you','adăugat de tine')
@@ -105,15 +103,29 @@ for k,e,r in [
  ('series.wished','{n} cars added to the wishlist','{n} mașini adăugate la dorințe'),
  ('brand.other','Other','Altele'),
  ('col.less','Fewer','Mai puține')]: a(k,e,r)
-a('add.onCard','on the card','de pe card')
-a('add.whyPick','{c} is the code under the car, shared by {n} versions of this model. Pick the one you are holding.','{c} e codul de sub mașină, comun la {n} versiuni ale acestui model. Alege-o pe cea din mână.')
+for k,e,r in [
+ ('code.title','Which code do you use?','Ce cod folosești?'),
+ ('code.explain','Under the car: names the model, the same on all its versions. On the box: names one version. No box? Choose “Under the car”.','Sub mașină: spune modelul, același la toate versiunile. Pe cutie: spune versiunea. Nu mai ai cutia? Alege „Sub mașină”.'),
+ ('code.mode.car','Under the car','Sub mașină'),('code.mode.box','On the box','Pe cutie'),('code.mode.both','Both','Ambele'),
+ ('code.sub.car','Type or scan the code under the car.','Scrie sau scanează codul de sub mașină.'),('code.sub.box','Type or scan the code on the box.','Scrie sau scanează codul de pe cutie.'),('code.sub.both','Type or scan the code under the car or on the box.','Scrie sau scanează codul de sub mașină sau de pe cutie.'),
+ ('code.ph.car','Code under the car, or name','Codul de sub mașină sau numele'),('code.ph.box','Code on the box, or name','Codul de pe cutie sau numele'),('code.ph.both','Code or name','Cod sau nume'),
+ ('code.scan.car','Scan under the car','Scanează sub mașină'),('code.scan.box','Scan the box','Scanează cutia'),('code.scan.both','Scan car / box','Scanează mașina / cutia'),
+ ('code.hint.car','The code is under the car, three letters and two digits (e.g. DJF51). Works offline.','Codul e sub mașină, trei litere și două cifre (ex. DJF51). Merge și fără internet.'),('code.hint.box','The code is on the back of the box (e.g. HKD29). Works offline.','Codul e pe spatele cutiei (ex. HKD29). Merge și fără internet.'),('code.hint.both','The code is under the car or on the box. Works offline.','Codul e sub mașină sau pe cutie. Merge și fără internet.'),
+ ('code.help.car','Type the code you see under the car. The app remembers it for this model.','Scrie codul pe care îl vezi sub mașină. Aplicația îl ține minte pentru modelul ăsta.'),('code.help.box','Type the code on the box. The app remembers it, so you find the car next time.','Scrie codul de pe cutie. Aplicația îl ține minte, ca să găsești mașina data viitoare.'),('code.help.both','One of the two is enough; the app remembers it.','Ajunge unul dintre ele; aplicația îl ține minte.'),
+ ('code.fromDb','From the database. If something else is written under your car, correct it here.','Din baza de date. Dacă sub mașina ta scrie altceva, corectează aici.'),
+ ('code.boxOpt','Code on the box (optional)','Cod pe cutie (opțional)'),
+ ('code.tryBox','A new car may not be known by the code under it yet. If you still have the box, type the code on it.','O mașină nouă poate să nu fie cunoscută încă după codul de sub ea. Dacă mai ai cutia, scrie codul de pe cutie.'),
+ ('code.isBox','{c} is a code from the box. It belongs to the version marked below.','{c} e un cod de pe cutie. E al versiunii marcate mai jos.'),
+ ('code.batchHelp','A letter and two digits, stamped near the code (e.g. U03A). It tells the year, and the likely version comes first.','O literă și două cifre, ștanțate lângă cod (ex. U03A). Spune anul, iar versiunea probabilă apare prima.')]: a(k,e,r)
+a('add.onCard','on the box','de pe cutie')
+a('add.whyPick','{c} is under all {n} versions of this model, so it does not tell them apart. Pick yours by colour, graphics and batch.','{c} e scris sub toate cele {n} versiuni ale modelului, deci nu le deosebește. Alege-o pe a ta după culoare, desen și lot.')
 a('add.sharedCode','{n} cars carry this code — pick yours','{n} mașini au acest cod — alege-o pe a ta')
 a('chk.sharedCode','{n} cars carry this code. ✓ = already in your collection.','{n} mașini au acest cod. ✓ = o ai deja în colecție.')
 a('add.filterColour','Filter by colour','Filtrează după culoare'); a('add.colourDetected','Detected colour: {c}','Culoare detectată: {c}')
 a('add.added','Added: {n}','Adăugat: {n}'); a('add.merged','Quantity increased','Cantitate crescută')
-for k,e,r in [('f.add','Add to collection','Adaugă în colecție'),('f.base','Base code','Cod bază'),('f.baseLearn','Remember this base code for this model','Ține minte acest cod de bază pentru model'),('f.castYear','Casting year','Anul modelului'),('f.colour','Colour','Culoare'),('f.colourName','Colour name','Numele culorii'),('f.loc','Storage location','Locația'),('f.made','Made in','Fabricată în'),('f.name','Model name','Numele modelului'),('f.needName','Enter a name','Scrie un nume'),('f.note','Note','Notă'),('f.num','Number in series','Număr în serie'),('f.photo','Photo','Poză'),('f.prod','Production batch / variant ID','Lot / ID variantă'),('f.qty','Quantity','Cantitate'),('f.series','Series','Serie'),('f.status','Status','Stare'),('f.toy','Toy / card code','Cod jucărie / card'),('f.year','Release year','Anul lansării')]: a(k,e,r)
+for k,e,r in [('f.add','Add to collection','Adaugă în colecție'),('f.base','Code under the car','Cod sub mașină'),('f.castYear','Casting year','Anul modelului'),('f.colour','Colour','Culoare'),('f.colourName','Colour name','Numele culorii'),('f.loc','Storage location','Locația'),('f.made','Made in','Fabricată în'),('f.name','Model name','Numele modelului'),('f.needName','Enter a name','Scrie un nume'),('f.note','Note','Notă'),('f.num','Number in series','Număr în serie'),('f.photo','Photo','Poză'),('f.prod','Production batch / variant ID','Lot / ID variantă'),('f.qty','Quantity','Cantitate'),('f.series','Series','Serie'),('f.status','Status','Stare'),('f.toy','Code on the box','Cod pe cutie'),('f.year','Release year','Anul lansării')]: a(k,e,r)
 for k,e,r in [('edit.title','Edit car','Editează mașina'),('car.dupWarn','Quantity above 1 – duplicates','Cantitate peste 1 – dubluri'),('car.otherOwned','Other versions you own','Alte versiuni pe care le ai'),('car.remove','Remove from collection','Scoate din colecție'),('car.variants','{n} known variants · you own {m}','{n} variante cunoscute · ai {m}')]: a(k,e,r)
-for k,e,r in [('chk.title','Check before you buy','Verifică înainte să cumperi'),('chk.sub','Type or scan the code on the card.','Scrie sau scanează codul de pe card.'),('chk.ph','Code or name','Cod sau nume'),('chk.hint','Shop mode shows a big answer.','Modul magazin arată un răspuns mare.'),('chk.colour','Colour on the card','Culoarea de pe card'),('chk.prod','Batch','Lot'),('chk.nf','Not in the database','Nu e în baza de date'),('chk.nfText','Probably new or not yet synced. You can still add it manually.','Probabil nouă sau încă nesincronizată. O poți adăuga manual.'),('chk.addAnyway','Add it anyway','Adaug-o oricum'),('chk.variants','{n} variants · you own {m}','{n} variante · ai {m}'),('chk.youHave','You have','Ai deja')]: a(k,e,r)
+for k,e,r in [('chk.title','Check before you buy','Verifică înainte să cumperi'),('chk.hint','Shop mode shows a big answer.','Modul magazin arată un răspuns mare.'),('chk.colour','Colour on the card','Culoarea de pe card'),('chk.prod','Batch under the car','Lotul de sub mașină'),('chk.nf','Not in the database','Nu e în baza de date'),('chk.nfText','Probably new or not yet synced. You can still add it manually.','Probabil nouă sau încă nesincronizată. O poți adăuga manual.'),('chk.addAnyway','Add it anyway','Adaug-o oricum'),('chk.variants','{n} variants · you own {m}','{n} variante · ai {m}'),('chk.youHave','You have','Ai deja')]: a(k,e,r)
 a('shop.title','Shop mode','Mod magazin'); a('shop.exit','Exit shop mode','Ieși din modul magazin')
 for k,e,r in [('ocr.loading','Loading text reader…','Se încarcă cititorul de text…'),('ocr.reading','Reading… {p}%','Citesc… {p}%'),('ocr.done','Done','Gata'),('ocr.found','Found a match','Am găsit o potrivire'),('ocr.nomatch','Could not read it. Get closer, straight from above, with light from the side, or type the code.','Nu am putut citi. Fă poza mai de aproape, drept de sus, cu lumină din lateral, sau scrie codul.'),('ocr.unavailable','Text reader unavailable offline. Type the code.','Cititorul de text nu e disponibil. Scrie codul.'),('err.photo','Could not read the photo','Nu am putut citi poza'),('err.storage','Not enough storage on this device','Nu mai e loc pe dispozitiv')]: a(k,e,r)
 for k,e,r in [('series.title','Series','Serii'),('series.sub','How close you are to finishing each series','Cât de aproape ești de finalul fiecărei serii'),('series.search','Search series…','Caută serii…'),('series.none','No series yet. Add cars from the catalogue.','Încă nicio serie. Adaugă mașini din catalog.'),('series.noData','Series need the catalogue. Update the database in Settings.','Seriile au nevoie de catalog. Actualizează baza de date din Setări.'),('series.missing','{n} missing','{n} lipsă'),('series.more','+{n} more','+{n} în plus'),('series.own','Owned','Le ai'),('series.miss','Missing','Lipsesc'),('series.completed','Series completed! 🎉','Serie completă! 🎉'),('series.tab.close','Closest','Aproape gata'),('series.tab.recent','Recent','Recente'),('series.tab.done','Complete','Complete'),('series.tab.all','All','Toate')]: a(k,e,r)
@@ -152,7 +164,6 @@ for k,e,r in [
 ('add.nf.btn','Add it manually','Adaug-o manual'),
 ('add.cantFind','Cannot find it?','Nu o găsești?'),
 ('add.cantFindText','Add it by hand: name, code and colour are enough.','Adaug-o manual: ajung numele, codul și culoarea.'),
-('add.codesHelp','Use the code on the card (like HNT17) or the one on the car base. One is enough; the app remembers it so you find the car next time.','Folosește codul de pe card (ex. HNT17) sau cel de pe baza mașinii. Ajunge unul; aplicația îl ține minte, ca să găsești mașina data viitoare.'),
 ('add.sugg','Known model with this name. Tap it to link your car to it:','Model cunoscut cu acest nume. Apasă ca să legi mașina ta de el:'),
 ('add.moreSum','More details (optional): series, year, country, type, place, note','Mai multe detalii (opțional): serie, an, țară, tip, loc, notă'),
 ('cmp.pickVariantHelp','Each row is one version: year · series, colour hint, toy code. Tap one, or leave none selected to compare the model in general.','Fiecare rând e o versiune: an · serie, culoarea din wiki, codul jucăriei. Apasă una sau nu alege nimic ca să compari modelul în general.'),
@@ -178,9 +189,9 @@ for k,e,r in [
 ]: a(k,e,r)
 a('f.alt','Paint run','Versiune de vopsire')
 for k,e,r in [
-('add.ocrGot','Read from the card','Citit de pe card'),
+('add.ocrGot','Read from the photo','Citit din poză'),
 ('add.ocrBtn','Add it manually with these details','Adaug-o manual cu aceste date'),
-('add.ocrRead','Read from the card (may be wrong, check it):','Citit de pe card (poate fi greșit, verifică):'),
+('add.ocrRead','Read from the card (may be wrong, check it):','Citit din poză (poate fi greșit, verifică):'),
 ('news.title',"What's new",'Ce e nou'),
 ('news.ok','Got it','Am înțeles'),
 ]: a(k,e,r)
@@ -196,7 +207,7 @@ for k,e,r in [
 ('vp.likely','likely','probabil'),
 ('vp.batch','Batch {b}: made in {y}.','Lotul {b}: fabricată în {y}.'),
 ('vp.made','Made in {c}.','Fabricată în {c}.'),
-('add.cardOrBase','If you read {c} on the card, it is the version marked below. If you read it under the car, it can be any of them: pick yours.','Dacă ai citit {c} pe card, e versiunea marcată mai jos. Dacă l-ai citit sub mașină, poate fi oricare: alege-o pe a ta.'),
+('add.cardOrBase','If you read {c} on the box, it is the version marked below. If you read it under the car, it can be any of them: pick yours.','Dacă ai citit {c} pe cutie, e versiunea marcată mai jos. Dacă l-ai citit sub mașină, poate fi oricare: alege-o pe a ta.'),
 ('near.title','Did you mean one of these codes?','Ai vrut să scrii unul dintre codurile astea?'),
 ('near.help','The code you typed is not in the database, but these are one easy mistake away.','Codul scris nu e în baza de date, dar acestea diferă printr-o confuzie ușoară.'),
 ('ocr.which','Which car is it?','Care mașină este?'),

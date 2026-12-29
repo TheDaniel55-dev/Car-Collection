@@ -65,6 +65,8 @@ export function planCar(rec) {
   for (const f of SYNCED) {
     const has = says(f, s[f]); const w = says(f, want[f]);
     if (LOOKS.has(f) && fit !== 1 && s.cf) continue;
+    // The code under his car is a fact he can read; the database often has an older one. Fill it when empty, never argue about it.
+    if (f === 'base' && has) { if (same(has, w)) src[f] = w; continue; }
     if (same(has, w) || (f === 'toy' && has && sharesCode(s, v)) || (f === 'ser' && has && / \d$/.test(norm(w)) && plain.ser(has) === norm(w).replace(/ \d$/, ''))) { src[f] = s[f]; continue; } // a card code inside a longer list of codes is his code; "Factory Fresh 1" is a leftover of "Factory Fresh 10/10"
     if (!w) continue;                                          // the database does not say: keep what is there
     const known = Object.hasOwn(src, f);
@@ -168,7 +170,7 @@ export async function pickVersion(rec, vid) {
 /** He saved the wrong version: everything that comes from the database follows the new one. The name, quantity, batch, place, note and photo stay. */
 export async function changeVersion(rec, v) {
   const w = rowSnap(v); const s = rec.snap;
-  const next = { ...s, ...w, name: s.name, key: s.key, cf: w.cf || s.cf, base: w.base || s.base };
+  const next = { ...s, ...w, name: s.name, key: s.key, cf: w.cf || s.cf, base: s.base || w.base }; // the code under the car is the same for every version
   const set = Object.fromEntries(Object.keys(next).filter((f) => next[f] !== s[f]).map((f) => [f, [s[f] ?? '', next[f]]]));
   return commit([rec.id], (r) => { const n = { ...r, vid: v.id, src: srcOf(v), snap: next }; delete n.hold; delete n.ask; return n; }, await withUndo(rec.id, [rec.vid, v.id], set));
 }
