@@ -3,7 +3,8 @@ import { norm, castKey, codeKey, splitAlt, splitCodes } from '../shared/text.js'
 import { brandOf } from '../shared/brands.js';
 import { colorFamilies } from '../shared/colors.js';
 import { refineType } from '../shared/classify.js';
-import { repairSeries } from '../shared/series.js';
+import { repairSeries, pageSeries } from '../shared/series.js';
+import { learnYearly } from '../shared/smallset.js';
 import * as db from './db.js';
 
 // Compact row layout used inside data shards (see docs/DATA-FORMAT.md)
@@ -19,7 +20,7 @@ export const cat = {
 /** Colour family (and the second one of a two-tone car). Worked out again on every load, so a better colour rule also fixes rows installed earlier. */
 function paint(v) {
   const f = colorFamilies(v.col); v.cf = f[0] || ''; v.cf2 = f[1] || '';
-  if (!v.was || v.was.ser === v.ser) { const r = repairSeries(v.ser, v.num); if (r) { v.ser = r.ser; v.num = r.num; } }
+  if (!v.was || v.was.ser === v.ser) { const r = repairSeries(v.ser, v.num); if (r) { v.ser = r.ser; v.num = r.num; } v.ser = pageSeries(v.ser, v.id, v.y) || v.ser; }
   if (!v.was || v.was.ty === v.ty) v.ty = refineType(v.ty, v); // a line he corrected himself stays
 }
 
@@ -104,6 +105,7 @@ export function indexCatalogue(list) {
   // Only marked, never removed: a car already saved under such a name must still be found.
   for (const c of cat.castings.values()) if (c.onlyPages && (LISTY.test(c.name) || series.has(c.n))) c.kind = 'list';
   cat.codeList = [...codes];
+  learnYearly(list);
 }
 
 export async function loadCatalogue() {

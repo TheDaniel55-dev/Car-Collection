@@ -4,6 +4,7 @@ import { PALETTE, FAMILIES } from '../shared/colors.js';
 import { t } from './i18n.js';
 import { rarityBreakdown, TIER_COLORS, NO_SCORE } from './rarity.js';
 import { isRubber } from '../shared/classify.js';
+import { isSmallSet } from '../shared/smallset.js';
 import { themeOf } from '../shared/theme.js';
 
 export const cname = (cf) => (cf ? t(`col.${cf}`) : '—');
@@ -46,6 +47,8 @@ export function palettePicker(sel, act, label, named = false) {
 export const field = (id, label, val = '', extra = '') => `<label class="field"><span>${esc(label)}</span><input id="${id}" value="${esc(val)}" ${extra}></label>`;
 
 export const typeLabel = (ty) => t('type.' + (ty || 'm'));
+/** The line of one car or version; a small set of its own is said, although it counts as an ordinary car. */
+export const lineLabel = (s) => (isSmallSet(s) ? t('type.sr') : typeLabel(s.ty));
 export const brandsOfOwned = (list, brandOf) => {
   const m = new Map();
   for (const o of list) { const b = brandOf(o.snap.name); m.set(b, (m.get(b) || 0) + o.qty); }

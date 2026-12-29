@@ -23,6 +23,7 @@ import { dot, thumb, pill, scorePill, palettePicker, field, cname, typeLabel } f
 import { openAdd, openCar } from './sheets.js';
 import { MODES, codeKind, mode, showCar, tc, carCode, typedCarCode } from './codes.js';
 import { addWishes, onWishSeries, wished } from './model.js';
+import { onHuntYear, onHuntSearch } from './hunts.js';
 import { cmpHTML } from './compare.js';
 
 const hdr = (title, sub = '') => `<header class="hdr"><h1>${esc(title)}</h1>${sub ? `<div class="mu">${esc(sub)}</div>` : ''}</header>`;
@@ -359,11 +360,13 @@ export function seriesHTML() {
   else a = a.sort((x, y) => y.y - x.y || x.name.localeCompare(y.name));
   const rows = a.slice(0, 80).map((g, i) => `<button type="button" class="card row it" style="--i:${Math.min(i, 12)}" data-act="series-open" data-id="${esc(g.id)}">${ring(g.pct, `${g.have}/${g.total}`)}<span class="g"><b>${esc(g.name)}</b><span class="mu">${esc(g.y)} · ${esc(t('series.missing', { n: g.total - g.have }))} · ${esc(t('series.vers', { a: g.vHave, b: g.vTotal }))}</span></span><span class="mu">›</span></button>`).join('');
   return `${hdr(t('series.title'), t('series.sub'))}
+  <button type="button" class="btn s" data-act="hunt-open">🔥 ${esc(t('hunt.open'))}</button>
   <div class="chips wrapc">${['close', 'recent', 'done', 'all'].map((k) => `<button type="button" class="pl ${tab === k ? 'on' : ''}" data-act="series-tab" data-v="${k}">${esc(t('series.tab.' + k))}</button>`).join('')}</div>
   <input class="search" data-in="series-q" placeholder="${esc(t('series.search'))}" value="${esc(S.serQ || '')}" autocomplete="off">
   <div id="series-list" class="stack">${rows || `<p class="empty">${esc(t('series.none'))}</p>`}</div>${a.length > 80 ? `<p class="mu">${esc(t('series.more', { n: a.length - 80 }))}</p>` : ''}`;
 }
 acts['series-tab'] = (el) => { S.serTab = el.dataset.v; hooks.refresh(); };
+chs['hunt-y'] = onHuntYear; ins['hunt-q'] = onHuntSearch;
 ins['series-q'] = (el) => { S.serQ = el.value; clearTimeout(ins._st); ins._st = setTimeout(() => { const keep = el.selectionStart; hooks.refresh(); const n = $('[data-in="series-q"]'); n?.focus(); try { n.setSelectionRange(keep, keep); } catch { /* */ } }, 220); };
 acts['series-open'] = (el) => {
   const g = prog().find((x) => x.id === el.dataset.id); if (!g) return;

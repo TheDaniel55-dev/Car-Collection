@@ -3,7 +3,7 @@
 import { esc } from '../shared/text.js';
 import { isRubber } from '../shared/classify.js';
 import { t } from './i18n.js';
-import { typeLabel } from './common.js';
+import { lineLabel } from './common.js';
 
 const SMALL = new Set('a an and at in of on or the to with'.split(' '));
 const words = (s) => String(s ?? '').toLowerCase().match(/[\p{L}\p{N}]+/gu)?.filter((w) => !SMALL.has(w)) || [];
@@ -32,7 +32,7 @@ export const numText = (v) => (/\d/.test(v.num || '') && String(v.num).length <=
  * @param o { year: show the year (off under year headings), first: something to put before it, twins }
  */
 export function versionLines(v, { year = true, first = '', twins = [] } = {}) {
-  const line = [first, year ? v.y || '' : '', v.ser, numText(v), typeLabel(v.ty)].filter(Boolean).join(' · ');
+  const line = [first, year ? v.y || '' : '', v.ser, numText(v), lineLabel(v)].filter(Boolean).join(' · ');
   const row = (k, html) => (html ? `<span class="mu deco"><i>${esc(t(k))}:</i> ${html}</span>` : '');
   const deco = onlyHere(v.tp, twins.map((x) => x.tp)); const wheels = onlyHere(v.wh, twins.map((x) => x.wh));
   return `<span class="mu vl">${esc(line)}</span>${v.made ? row('f.made', onlyHere(v.made, twins.map((x) => x.made))) : ''}${row('cmp.deco', [v.cn ? esc(v.cn) : '', deco].filter(Boolean).join(' · '))}${row('cmp.wheels', wheels && wheels + (isRubber(v.wh) ? ` · ${esc(t('v.rubber'))}` : ''))}`;

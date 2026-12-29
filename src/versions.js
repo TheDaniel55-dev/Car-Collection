@@ -5,7 +5,7 @@ import { FAMILIES } from '../shared/colors.js';
 import { t } from './i18n.js';
 import { own, variantsOf, nearCodes, versionFit, batchYear } from './search.js';
 import { rarityBreakdown } from './rarity.js';
-import { dot, cname, typeLabel, scorePill, traits } from './common.js';
+import { dot, cname, lineLabel, scorePill, traits } from './common.js';
 import { versionLines, twinsOf, markNote } from './vlines.js';
 import { showBox, showCar, boxCode, codeKind } from './codes.js';
 
@@ -51,7 +51,7 @@ export function versionsHTML({ key, cf = '', vid = null, q = '', act, famAct, pr
 export function versionDetailHTML(v) {
   const r = rarityBreakdown({ ...v, key: v.k });
   const n = qtyOf(v.id);
-  const rows = [['f.colourName', v.col], ['f.series', v.ser], ['f.num', v.num], ['f.year', v.y || ''], ['type', typeLabel(v.ty)], ['cmp.deco', v.tp], ['cmp.wheels', v.wh], ['f.made', v.made], ...(showBox() ? [['f.toy', v.toy]] : []), ...(showCar() ? [['f.base', v.base]] : [])];
+  const rows = [['f.colourName', v.col], ['f.series', v.ser], ['f.num', v.num], ['f.year', v.y || ''], ['type', lineLabel(v)], ['cmp.deco', v.tp], ['cmp.wheels', v.wh], ['f.made', v.made], ...(showBox() ? [['f.toy', v.toy]] : []), ...(showCar() ? [['f.base', v.base]] : [])];
   return `<div class="card vdetail"><div class="row">${dot(v.cf, 'lg', v.cf2)}<b class="g">${esc(v.name)}</b>${scorePill(r)}</div>${traits(v) ? `<div class="row wrap">${traits(v)}</div>` : ''}
   <dl class="kv">${rows.map(([k, x]) => `<dt>${esc(t(k))}</dt><dd class="${x ? '' : 'mu'}">${esc(x || t('vp.unknown'))}</dd>`).join('')}</dl>${n ? `<p class="small">✓ ${esc(t('chk.youHave'))} ×${n}</p>` : ''}
   <div class="row wrap">${v.was ? `<span class="chip">✎ ${esc(t('fix.mine'))}</span>` : ''}<button type="button" class="link" data-act="fix-open" data-id="${esc(v.id)}">${esc(t('fix.open'))}</button></div></div>`;

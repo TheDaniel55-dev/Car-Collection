@@ -71,6 +71,13 @@ Automat (rulează în `npm test` și `npm run smoke`): chei de traducere EN/RO, 
 2. Uită-te la cele două portocalii. ✔ la fiecare e marcat ce are doar ea (ex. „GTA 1300 Junior”).
 3. „Toate versiunile”. ✔ aceleași detalii, fără să se miște pagina stânga-dreapta.
 
+## 3h. Treasure Hunt și seriile mici
+1. Serii → „Treasure Hunt și Super, pe ani”. ✔ anul curent, 15 Super Treasure Hunt, fără dubluri.
+2. Schimbă anul, apoi scrie un nume. ✔ căutarea merge în toți anii.
+3. Apasă ♡ la una. ✔ apare la Dorințe; încă o apăsare o scoate. La una pe care o ai scrie ✓.
+4. Mod Avion, repornește aplicația. ✔ lista merge.
+5. O mașină dintr-o serie mică (ex. Neon Speeders 4/8). ✔ „Serie mică”, 20 de puncte plus vechimea.
+
 ## 4. Profile și PIN
 1. Profil nou → colecție separată. Comută între profile. ✔ nu se amestecă.
 2. Setează PIN, închide aplicația. ✔ cere PIN la deschidere.

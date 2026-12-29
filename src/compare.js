@@ -6,7 +6,7 @@ import { own, searchCastings, variantsOf, ownedOf } from './search.js';
 import { S, opt } from './store.js';
 import { rarityBreakdown } from './rarity.js';
 import { boxCode, showBox, showCar } from './codes.js';
-import { palettePicker, cname, typeLabel, dot } from './common.js';
+import { palettePicker, cname, typeLabel, lineLabel, dot } from './common.js';
 import { acts, ins, chs, hooks } from './registry.js';
 import { $, toast } from './ui.js';
 import { readPhoto } from './photo.js';
@@ -55,7 +55,7 @@ function rows(A, B) {
     ['f.year', g(A, 'y'), g(B, 'y')],
     ['f.castYear', g(A, 'cy') && `© ${g(A, 'cy')}`, g(B, 'cy') && `© ${g(B, 'cy')}`],
     ['f.num', g(A, 'num'), g(B, 'num')],
-    ['type', A.d.ty ? typeLabel(A.d.ty) : '', B.d.ty ? typeLabel(B.d.ty) : ''],
+    ['type', A.d.ty ? lineLabel(A.d) : '', B.d.ty ? lineLabel(B.d) : ''],
     ['f.made', g(A, 'made'), g(B, 'made')],
     ['cmp.deco', g(A, 'tp'), g(B, 'tp')],
     ['cmp.wheels', g(A, 'wh'), g(B, 'wh')],

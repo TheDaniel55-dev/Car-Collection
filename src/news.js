@@ -5,6 +5,9 @@ import { openSheet } from './ui.js';
 import { acts } from './registry.js';
 
 export const NEWS = [
+  { id: '2026-12-30-a', date: '30.12.2026',
+    ro: ['Nou în Serii: toate Treasure Hunt și Super Treasure Hunt, pe ani. Cauți după nume, culoare sau cod, vezi ce ai și pui la dorințe ce îți lipsește. Merge offline.', 'Seriile mici, vândute separat (Fast & Furious, Forza, Neon Speeders), au acum 20 de puncte la raritate, nu ca o mașină obișnuită. Mașinile mainline trec de la 8 la 10.', 'Seriile care apăreau ca „Vehicles” își arată numele adevărat.'],
+    en: ['New in Series: every Treasure Hunt and Super Treasure Hunt by year. Search by name, colour or code, see which ones you have and wish for the rest. Works offline.', 'Small sets sold on their own (Fast & Furious, Forza, Neon Speeders) now get 20 rarity points instead of counting as ordinary cars. Mainline cars go from 8 to 10.', 'Series that showed as "Vehicles" now show their real name.'] },
   { id: '2026-12-29-f', date: '29.12.2026',
     ro: ['Fiecare versiune din listă arată și numărul în serie (ex. 4/5) și țara, iar desenul și roțile au eticheta lor.', 'La versiunile de aceeași culoare e marcat ce are doar una dintre ele, ca să o recunoști pe a ta.', 'Anul de lângă © (ex. 2016) e al matriței. Anul mașinii îl spune lotul: U03A = 2025.'],
     en: ['Every version in the list also shows its number in the series (e.g. 4/5) and the country, and graphics and wheels have their own label.', 'Among versions of the same colour, what only one of them has is marked, so you can spot yours.', 'The year next to © (e.g. 2016) belongs to the mould. The batch tells the year of the car: U03A = 2025.'] },

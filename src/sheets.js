@@ -17,7 +17,7 @@ import { readPhoto, readScan } from './photo.js';
 import { recognize } from './ocr.js';
 import { openSheet, setSheet, closeSheet, closeAllSheets, toast, confetti, flip, $, $$, buzz } from './ui.js';
 import { acts, ins, chs, hooks } from './registry.js';
-import { dot, thumb, pill, scorePill, traits, typeOptions, palettePicker, field, cname, typeLabel } from './common.js';
+import { dot, thumb, pill, scorePill, traits, typeOptions, palettePicker, field, cname, lineLabel } from './common.js';
 
 let A = null; // add/edit flow state
 
@@ -200,7 +200,7 @@ function formHTML() {
   // From the catalogue: shown so they can be checked, not edited. Editing is for cars added by
   // hand and for the edit screen of a car already in the collection.
   const moreCar = locked
-    ? `<dl class="kv">${ro(t('f.series'), d.ser)}${ro(t('f.num'), d.num)}${ro(t('f.year'), d.y || '')}${ro(t('f.castYear'), d.cy || '')}${ro(t('type'), d.ty ? typeLabel(d.ty) : '')}${showBox() ? ro(t('f.toy'), d.toy) : ''}${ro(t('f.made'), d.made)}${ro(t('cmp.wheels'), d.wh)}${ro(t('cmp.deco'), d.tp)}</dl>
+    ? `<dl class="kv">${ro(t('f.series'), d.ser)}${ro(t('f.num'), d.num)}${ro(t('f.year'), d.y || '')}${ro(t('f.castYear'), d.cy || '')}${ro(t('type'), d.ty ? lineLabel(d) : '')}${showBox() ? ro(t('f.toy'), d.toy) : ''}${ro(t('f.made'), d.made)}${ro(t('cmp.wheels'), d.wh)}${ro(t('cmp.deco'), d.tp)}</dl>
        <p class="mu small">${esc(t('add.fromCatalogue'))}</p>
        `
     : `<div class="grid2">${field('f-ser', t('f.series'), d.ser, 'data-in="f-dup"')}${field('f-y', t('f.year'), d.y || '', 'inputmode="numeric"')}</div>
@@ -315,7 +315,7 @@ function completedSet() {
 function carHTML(o) {
   const s = o.snap; const model = modelKey(o); const sibs = variantsOf(model);
   const r = rarityBreakdown(s);
-  const rows = [...(showBox() || (!o.vid && s.toy && s.toy !== s.base) ? [[t('f.toy'), s.toy]] : []), [t('f.alt'), s.alt], [t('f.series'), s.ser], [t('f.year'), s.y || ''], [t('f.castYear'), s.cy ? `© ${s.cy}` : ''], [t('f.made'), s.made], [t('f.prod'), opt('prod') ? o.prod : ''], [t('f.num'), s.num], [t('type'), typeLabel(s.ty)], [t('cmp.deco'), s.tp], [t('cmp.wheels'), s.wh]].filter((x) => x[1]);
+  const rows = [...(showBox() || (!o.vid && s.toy && s.toy !== s.base) ? [[t('f.toy'), s.toy]] : []), [t('f.alt'), s.alt], [t('f.series'), s.ser], [t('f.year'), s.y || ''], [t('f.castYear'), s.cy ? `© ${s.cy}` : ''], [t('f.made'), s.made], [t('f.prod'), opt('prod') ? o.prod : ''], [t('f.num'), s.num], [t('type'), lineLabel(s)], [t('cmp.deco'), s.tp], [t('cmp.wheels'), s.wh]].filter((x) => x[1]);
   const mine = ownedOf(model).filter((x) => x.id !== o.id);
   return `<div class="hero" id="hero">${o.photo ? `<img src="${o.photo}" alt="" class="heroimg">` : dot(s.cf, 'xl')}</div>
   <h2>${esc(s.name)}</h2>
@@ -373,7 +373,7 @@ acts['rarity-how'] = (el) => {
   const r = o ? rarityBreakdown(o.snap) : null;
   openSheet(`<h2>${esc(t('rarity.how'))}</h2><p>${esc(t('rarity.estimate'))}</p>
   ${r ? `<div class="card"><div class="row"><b class="g">${esc(o.snap.name)}</b>${scorePill(r)}</div>
-  <dl class="kv">${r.parts.filter((p) => p.pts).map((p) => `<dt>${esc(t('rarity.p.' + p.id))}</dt><dd>+${p.pts}</dd>`).join('')}</dl><p class="small">${esc(t(r.none ? 'rarity.noneWhy' : 'rarity.conf.' + r.conf))}</p></div>` : ''}
+  <dl class="kv">${r.parts.filter((p) => p.pts).map((p) => `<dt>${esc(t('rarity.p.' + p.id))}${p.id === 'type' ? ` (${esc(t('type.' + p.ty))})` : ''}</dt><dd>+${p.pts}</dd>`).join('')}</dl><p class="small">${esc(t(r.none ? 'rarity.noneWhy' : 'rarity.conf.' + r.conf))}</p></div>` : ''}
   <p class="mu">${esc(t('rarity.formula', BASE_POINTS))}</p>
   <p class="mu">${esc(t('rarity.tiers', { a: TIERS[0], b: TIERS[1], c: TIERS[2], d: TIERS[3] }))}</p>
   <button type="button" class="btn s" data-act="sheet-close">${esc(t('close'))}</button>`);

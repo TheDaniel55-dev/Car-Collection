@@ -33,7 +33,7 @@ await ok('score within 1..100', () => { for (const ty of ['m', 'mp', 'ex', 'p', 
 
 await ok('score = line + age; age starts after two years, an error has no score, a missing year is said', () => {
   const sc = (o) => rarityBreakdown(o, 2026).score;
-  assert.equal(sc({ ty: 'm', y: 2026 }), 8); assert.equal(sc({ ty: 'm', y: 2024 }), 8); assert.equal(sc({ ty: 'm', y: 1968 }), 42); assert.equal(sc({ ty: 'sth', y: 2024 }), 80); assert.equal(sc({ ty: 'th', y: 2024 }), 46); assert.equal(sc({ ty: 'th', y: 2000 }), 46 + 12 + 14);
+  assert.equal(sc({ ty: 'm', y: 2026 }), 10); assert.equal(sc({ ty: 'm', y: 2024 }), 10); assert.equal(sc({ ty: 'm', y: 1968 }), 44); assert.equal(sc({ ty: 'sth', y: 2024 }), 80); assert.equal(sc({ ty: 'th', y: 2024 }), 46); assert.equal(sc({ ty: 'th', y: 2000 }), 46 + 12 + 14);
   for (let y = 2026; y > 1968; y--) assert.ok(sc({ ty: 'm', y: y - 1 }) >= sc({ ty: 'm', y }), 'older is never less rare ' + y);
   assert.equal(rarityBreakdown({ ty: 'er', y: 1990 }).none, true); assert.equal(rarityBreakdown({ ty: 'p', ser: 'x' }).conf, 'low'); assert.equal(rarityBreakdown({ ty: 'p', y: 2020, ser: 'x' }).conf, 'high');
 });
@@ -529,6 +529,34 @@ await ok('a version row says number, country, graphics, wheels, and marks what o
   assert.ok(!X.versionLines(b, { twins: [c] }).includes('<mark>'), 'unknown is not different');
   assert.ok(X.onlyHere('<b>x</b>', ['y']).includes('&lt;b&gt;'), 'wiki text stays text');
   assert.equal(X.twinsOf(a, [a, ...Array.from({ length: 7 }, (_, i) => V('u' + i, 2020, '', 'x', 'y'))]).length, 0);
+});
+console.log('small sets and treasure hunts');
+const Hn = await L('/src/hunts.js'); const Sm = await L('/shared/smallset.js'); const Sr = await L('/shared/series.js');
+await ok('a small set of its own scores above the yearly line, and stays an ordinary car for duplicates', () => {
+  const V = (id, ser, num, y = 2025, ty = 'm') => cat.rowToVariant([id, 'Test ' + id, 'QQ' + id, 'Red', ser, y, ty, num, '', '', '5SP']);
+  const l = [V('s1', 'Neon Test', '4/8'), V('s2', 'Metal Test', '3/10'), V('s3', 'Metal Test', '105/250'), V('s4', 'Old Test', '3/10', 2010), V('s5', 'Neon Test', '2/8', 2025, 'p')]; upd(l, 70);
+  assert.deepEqual(l.map(Sm.isSmallSet), [true, false, false, false, false]);
+  const sc = (v) => rarityBreakdown(v, 2026).score; assert.equal(sc(l[0]), 20); assert.equal(sc(l[2]), 10); assert.equal(l[0].ty, 'm');
+  assert.equal(rarityBreakdown(l[0], 2026).parts[0].ty, 'sr');
+});
+await ok('a series called "Vehicles" gets the name of the page it came from; nothing else is renamed', () => {
+  assert.equal(Sr.pageSeries('Vehicles', 'p-fast-furious-racing-course-series-2025-JBY43-1uiqnh4', 2025), 'Fast & Furious Racing Course'); assert.equal(Sr.pageSeries('Vehicles', 'p-bmw-series-2025-X-1', 2025), 'BMW');
+  assert.equal(Sr.pageSeries('Forza', 'p-bmw-series-2025-X-1', 2025), ''); assert.equal(Sr.pageSeries('Vehicles', 'p-2014-multi-pack-exclusives-02rq2tg', 2014), ''); assert.equal(Sr.pageSeries('Vehicles', 'c-test-2025', 2025), '');
+});
+await ok('a car saved under "Vehicles" takes the real name by itself; a name he typed stays', async () => {
+  const v = cat.rowToVariant(['p-fast-furious-test-series-2025-QQV43-1uiqnh4', 'Test Vey', 'QQV43', 'White', 'Vehicles', 2025, 'm', '5/5', '', '', 'MM5']); upd([v], 71);
+  await put([{ id: 'v1', vid: v.id, qty: 2, prod: 'U26A', loc: 'Raft', snap: { ...St.makeSnap(v), ser: 'Vehicles' } }, { id: 'v2', vid: v.id, qty: 1, prod: '', snap: { ...St.makeSnap(v), ser: 'Seria mea' } }]);
+  await Rf.refreshCars(); assert.equal(mine('v1').snap.ser, 'Fast & Furious Test'); assert.equal(mine('v1').qty, 2); assert.equal(mine('v1').loc, 'Raft'); assert.equal(mine('v2').snap.ser, 'Seria mea');
+});
+await ok('each hunt once, with its real series and number; owned and searched across years', () => {
+  const V = (id, n, toy, col, ser, y, ty, num, wh) => cat.rowToVariant([id, n, toy, col, ser, y, ty, num, '', '', wh]);
+  upd([V('h1', 'Test Impreza', 'QQM23', 'Spectraflame blue', 'HW Test', 2026, 'sth', '5/5', 'RR10SPM'), V('h2', 'Test Impreza WRX', 'QQM23', 'Spectraflame blue', '2026 Super Treasure Hunts', 2026, 'sth', '176/250', 'Gold RR10SPM'),
+    V('h3', 'Test Creeper', 'QQC12', 'Black', 'Rod Test', 2019, 'sth', '203/250', 'RR5SP'), V('h4', 'Test Creeper', 'QQG06', 'Black', '2019 Super Treasure Hunts', 2019, 'sth', '203/250', 'RR5SP'),
+    V('h5', 'Test Leaf', 'QQC27', 'Green', 'HW Test', 2026, 'th', '10/250', 'OH5'), V('h6', 'Test Plain', 'QQC28', 'Green', 'HW Test', 2026, 'm', '11/250', 'OH5')], 72);
+  S.indexOwned([{ id: 'x', vid: 'h2', qty: 1, prod: '', snap: St.makeSnap(cat.cat.byId.get('h2')) }]);
+  const all = Hn.huntsAll(); assert.equal(all.length, 3); const a = Hn.huntList({ ty: 'sth', y: 2026 }); assert.equal(a.length, 1);
+  assert.equal(a[0].num, '176/250'); assert.equal(a[0].ser, 'HW Test'); assert.equal(Hn.huntQty(a[0]), 1);
+  assert.equal(Hn.huntList({ ty: 'sth', y: 2026, q: 'creeper' }).length, 1, 'a search looks at all years'); assert.equal(Hn.huntList({ ty: 'sth', q: 'QQM23' }).length, 1); assert.equal(Hn.huntList({ ty: 'sth', f: 'miss' }).length, 1);
 });
 await server.close();
 console.log(process.exitCode ? 'FAILED' : `all ${n} logic tests passed`);

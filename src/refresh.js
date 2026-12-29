@@ -6,6 +6,7 @@
 // filled, and anything that differs is shown and asked about.
 //
 // The name, colour, quantity, batch, place, note, photo and status are the user's and are never touched here.
+import { HEADING } from '../shared/series.js';
 import { cat } from './catalogue.js';
 import { own, variantsOf, modelKey, indexOwned } from './search.js';
 import { S, makeSnap } from './store.js';
@@ -27,7 +28,7 @@ const says = (f, x) => (f === 'num' && !/\d/.test(x || '') ? '' : f === 'ser' &&
 /** Is the database value the same thing, only written better? Then it may replace the old spelling. */
 function rewording(f, from, to) {
   if (f === 'ty') return from === 'm' && (to === 'p' || to === 'mp' || to === 'ex'); // 'm' is only the default, nobody said it
-  if (f === 'ser') return plain.ser(from) === plain.ser(to) || norm(to).endsWith(' ' + norm(from));
+  if (f === 'ser') return HEADING.test(from) || plain.ser(from) === plain.ser(to) || norm(to).endsWith(' ' + norm(from));
   if (f === 'num') return /^\d+$/.test(String(from).trim()) && plain.num(from) === plain.num(to);
   return f === 'wh' && plain.wh(from) === plain.wh(to);
 }
@@ -101,7 +102,7 @@ async function commit(ids, edit, metas) {
 const undoKey = () => `refreshUndo:${S.profile.id}`;
 const seenKey = () => `refreshSeen:${S.profile.id}`;
 const knownKey = () => `known:${S.profile.id}`;
-const RULES = 3; // raise it when the app itself learns to read the same data better, so the cars are looked at again
+const RULES = 4; // raise it when the app itself learns to read the same data better, so the cars are looked at again
 const stamp = () => `${cat.manifest?.version ?? 0}|${cat.manifest?.built ?? ''}|${RULES}`;
 
 export const isDue = async () => !!cat.list.length && !cat.seed && (await db.getMeta(seenKey())) !== stamp();
