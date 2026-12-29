@@ -45,3 +45,9 @@ Still worth checking after the next run: how often the "New Model" note is actua
 whether the fallback (earliest year in the versions table) picks the right row. The short codes the
 wiki writes as "Base code(s): T01, T03" are the small date/production codes, not this one, and are
 not stored.
+
+## Series names cut by the splitter (29 Dec 2026)
+
+`splitSeries` in `data-pipeline/castings.mjs` keeps one digit too few when the position has two ("HW Exotics 10/10" became
+"HW Exotics 1" + "0/10", about 1,600 rows). The app repairs this on load (`shared/series.js`). The robot should be fixed when it
+moves to the dump; the repair can stay, it does nothing on correct rows.

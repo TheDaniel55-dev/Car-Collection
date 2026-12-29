@@ -83,9 +83,28 @@ for k,e,r in [
  ('bm.help','The database does not have it yet. A metal base feels cold and makes the car clearly heavier.','Baza de date nu o are încă. Baza metalică e rece la atingere și mașina e vizibil mai grea.'),
  ('tr.rubber','Rubber tyres','Cauciucuri'),
  ('th.kind.film','Film','Film'),('th.kind.game','Game','Joc'),('th.kind.race','Racing','Curse'),
- ('kind.premium','Premium','Premium'),('kind.metal','Metal base','Bază metalică'),('kind.rubber','Rubber tyres','Cauciucuri'),('kind.film','Films','Filme'),('kind.game','Games','Jocuri'),('kind.race','Racing','Curse'),
+ ('kind.label','All kinds','Toate tipurile'),('kind.premium','Premium','Premium'),('kind.metal','Metal base','Bază metalică'),('kind.rubber','Rubber tyres','Cauciucuri'),('kind.film','Films','Filme'),('kind.game','Games','Jocuri'),('kind.race','Racing','Curse'),
  ('car.ver','Change version','Schimbă versiunea'),
  ('car.verHelp','Pick the version you really have. Quantity, batch, place, note and photo stay.','Alege versiunea pe care o ai de fapt. Cantitatea, lotul, locația, nota și poza rămân.')]: a(k,e,r)
+for k,e,r in [
+ ('mod.open','All versions','Toate versiunile'),
+ ('mod.have','you have {m} of {n} versions','ai {m} din {n} versiuni'),
+ ('mod.f.all','All','Toate'),('mod.f.mine','Mine','Ale mele'),('mod.f.miss','Missing','Lipsă'),('mod.f.th','Treasure Hunt','Treasure Hunt'),
+ ('mod.none','Nothing here.','Nimic aici.'),
+ ('mod.more','Show {n} more','Arată încă {n}'),
+ ('mod.noYear','Year unknown','An necunoscut'),
+ ('mod.check','Check / add','Verifică / adaugă'),
+ ('wish.all','See all','Vezi toate'),
+ ('wish.any','any colour','orice culoare'),
+ ('wish.empty','Your wishlist is empty.','Lista de dorințe e goală.'),
+ ('wish.full','The wishlist is full (1000).','Lista de dorințe e plină (1000).'),
+ ('wish.dropSer','Remove all {n} of this series','Scoate toate cele {n} din seria asta'),
+ ('chk.wished','On your wishlist','E pe lista ta de dorințe'),
+ ('series.vers','versions {a}/{b}','versiuni {a}/{b}'),
+ ('series.wish','Add the missing ones to the wishlist ({n})','Adaugă lipsurile la dorințe ({n})'),
+ ('series.wished','{n} cars added to the wishlist','{n} mașini adăugate la dorințe'),
+ ('brand.other','Other','Altele'),
+ ('col.less','Fewer','Mai puține')]: a(k,e,r)
 a('add.onCard','on the card','de pe card')
 a('add.whyPick','{c} is the code under the car, shared by {n} versions of this model. Pick the one you are holding.','{c} e codul de sub mașină, comun la {n} versiuni ale acestui model. Alege-o pe cea din mână.')
 a('add.sharedCode','{n} cars carry this code — pick yours','{n} mașini au acest cod — alege-o pe a ta')

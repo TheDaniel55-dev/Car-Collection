@@ -50,6 +50,13 @@ Automat (rulează în `npm test` și `npm run smoke`): chei de traducere EN/RO, 
 5. Editează → Materialul bazei → „Bază metalică”. ✔ apare eticheta și filtrul „Bază metalică” pe ecranul Mașini.
 6. Statistici și sortarea după raritate se deschid imediat. „Cum se calculează raritatea?” arată punctele și certitudinea.
 
+## 3e. Încadrare și design (faza 5)
+1. Pe fiecare pagină: ciupește cu două degete și apasă de două ori. ✔ nu se mărește. Trage stânga-dreapta. ✔ pagina nu se mișcă. Încearcă și cu o listă deschisă, și în vizualizarea grilă.
+2. Mod magazin → scrie un cod. ✔ verdictul și culorile se văd fără derulare; „Adaugă” și „Dorințe” stau jos.
+3. O mașină → „Toate versiunile” → „Lipsă”. ✔ lista pe ani. Apasă o versiune → „Verifică / adaugă”.
+4. Serii → o serie → „Adaugă lipsurile la dorințe”. ✔ apar în Dorințe → „Vezi toate”, cu filtru pe serie.
+5. Dorințele de dinainte sunt toate în listă. ✔ același număr.
+
 ## 4. Profile și PIN
 1. Profil nou → colecție separată. Comută între profile. ✔ nu se amestecă.
 2. Setează PIN, închide aplicația. ✔ cere PIN la deschidere.

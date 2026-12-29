@@ -21,6 +21,7 @@ import { openSheet, setSheet, closeSheet, closeAllSheets, toast, ring, $, $$, bu
 import { acts, ins, chs, hooks } from './registry.js';
 import { dot, thumb, pill, scorePill, palettePicker, field, cname, typeLabel } from './common.js';
 import { openAdd, openCar } from './sheets.js';
+import { addWishes, onWishSeries, wished } from './model.js';
 import { cmpHTML } from './compare.js';
 
 const hdr = (title, sub = '') => `<header class="hdr"><h1>${esc(title)}</h1>${sub ? `<div class="mu">${esc(sub)}</div>` : ''}</header>`;
@@ -61,27 +62,28 @@ const isWished = (key, cf) => (S.profile.wish || []).some((w) => w.key === key &
 function wishHTML() {
   const w = S.profile.wish || [];
   if (!w.length) return '';
-  return `<div class="card"><b>${esc(t('wish.title'))}</b>${w.map((x, i) => `<div class="row linkrow pad"><button type="button" class="linkbtn g" data-act="add-casting" data-key="${esc(x.key)}"><b>${x.cf ? dot(x.cf) + ' ' : ''}${esc(x.name)}</b></button><button type="button" class="pl" data-act="wish-del" data-i="${i}" aria-label="${esc(t('wish.remove'))}">✕</button></div>`).join('')}</div>`;
+  return `<div class="card"><div class="row"><b class="g">${esc(t('wish.title'))} · ${w.length}</b><button type="button" class="pl" data-act="wish-open">${esc(t('wish.all'))}</button></div>${w.slice(0, 3).map((x, i) => `<div class="row linkrow pad"><button type="button" class="linkbtn g" data-act="add-casting" data-key="${esc(x.key)}"><b>${x.cf ? dot(x.cf) + ' ' : ''}${esc(x.name)}</b></button><button type="button" class="pl" data-act="wish-del" data-i="${i}" aria-label="${esc(t('wish.remove'))}">✕</button></div>`).join('')}</div>`;
 }
+chs['wish-ser'] = onWishSeries;
 acts['sug-refresh'] = () => { sugNonce++; hooks.refresh(); };
 acts['wish-add'] = async (el) => {
   const { key, name, cf } = el.dataset;
   if (isWished(key, cf)) { toast(t('wish.in')); return; }
-  S.profile.wish = [{ key, name, cf: cf || '', ts: Date.now() }, ...(S.profile.wish || [])].slice(0, 100);
-  await saveProfile(); toast(t('wish.added')); hooks.refresh();
+  const n = await addWishes([{ key, name, cf: cf || '' }]);
+  toast(t(n ? 'wish.added' : 'wish.full')); hooks.refresh();
 };
 acts['wish-del'] = async (el) => { const w = (S.profile.wish || []).slice(); w.splice(Number(el.dataset.i), 1); S.profile.wish = w; await saveProfile(); hooks.refresh(); };
 
-/** Ways to look at the collection besides the make. A chip is shown only when some car fits it. */
+/** Ways to look at the collection besides the make. Offered only when some car fits. */
 const KINDS = {
   premium: (o) => ['p', 'rlc', 'sth'].includes(o.snap.ty), metal: (o) => o.bm === 'metal', rubber: (o) => isRubber(o.snap.wh),
   film: (o) => themeOf(o.snap.ser)?.kind === 'film', game: (o) => themeOf(o.snap.ser)?.kind === 'game', race: (o) => themeOf(o.snap.ser)?.kind === 'race',
 };
-function kindChips() {
-  const n = Object.entries(KINDS).map(([k, f]) => [k, own.list.reduce((a, o) => a + (f(o) ? o.qty : 0), 0)]).filter((x) => x[1]);
-  return n.length ? `<div class="chips">${n.map(([k, c]) => `<button type="button" class="pl ${S.f.kind === k ? 'on' : ''}" data-act="col-kind" data-v="${k}" aria-pressed="${S.f.kind === k}">${esc(t('kind.' + k))} ${c}</button>`).join('')}</div>` : '';
+function kindSelect() {
+  const n = Object.entries(KINDS).map(([k, f]) => [k, own.list.reduce((a, o) => a + (f(o) ? o.qty : 0), 0)]).filter(([k, c]) => c || k === S.f.kind);
+  return n.length ? `<select data-ch="col-kind" aria-label="${esc(t('kind.label'))}"><option value="">${esc(t('kind.label'))}</option>${n.map(([k, c]) => `<option value="${k}" ${S.f.kind === k ? 'selected' : ''}>${esc(t('kind.' + k))} (${c})</option>`).join('')}</select>` : '';
 }
-acts['col-kind'] = (el) => { S.f.kind = S.f.kind === el.dataset.v ? '' : el.dataset.v; hooks.refresh(); };
+chs['col-kind'] = (el) => { S.f.kind = el.value; hooks.refresh(); };
 
 const SORTS = ['new', 'name', 'base', 'year', 'colour', 'rarity'];
 function filtered() {
@@ -131,17 +133,25 @@ export function collectionHTML() {
   const sug = suggestions();
   const greet = S.profile.name ? t('col.hi', { n: S.profile.name }) : t('app.name');
   return `${backupBanner(total)}<header class="hdr"><div><h1>${esc(t('app.name'))}</h1><div class="mu">${esc(greet)} · ${esc(t('col.count', { n: total, m: own.models }))}</div></div></header>
-  ${sug.length ? `<div class="card"><div class="row"><b class="g">${esc(t('col.suggest'))}</b><button type="button" class="pl" data-act="sug-refresh" aria-label="${esc(t('col.refresh'))}" title="${esc(t('col.refresh'))}">🔄</button></div>${sug.map((c) => `<div class="row linkrow pad"><button type="button" class="linkbtn g" data-act="add-casting" data-key="${esc(c.key)}"><b>${esc(c.name)}</b><span class="mu">${esc(c.brand)} · +</span></button><button type="button" class="pl ${isWished(c.key, '') ? 'on' : ''}" data-act="wish-add" data-key="${esc(c.key)}" data-name="${esc(c.name)}" data-cf="" aria-label="${esc(t('wish.add'))}" title="${esc(t('wish.add'))}">${isWished(c.key, '') ? '♥' : '♡'}</button></div>`).join('')}</div>` : ''}
+  ${sug.length ? `<div class="card"><div class="row"><b class="g">${esc(t('col.suggest'))}</b><button type="button" class="pl" data-act="sug-refresh" aria-label="${esc(t('col.refresh'))}" title="${esc(t('col.refresh'))}">🔄</button></div>${sug.map((c) => `<div class="row linkrow pad"><button type="button" class="linkbtn g" data-act="add-casting" data-key="${esc(c.key)}"><b>${esc(c.name)}</b><span class="mu">${c.brand === 'Other' ? '' : esc(c.brand) + ' · '}+</span></button><button type="button" class="pl ${isWished(c.key, '') ? 'on' : ''}" data-act="wish-add" data-key="${esc(c.key)}" data-name="${esc(c.name)}" data-cf="" aria-label="${esc(t('wish.add'))}" title="${esc(t('wish.add'))}">${isWished(c.key, '') ? '♥' : '♡'}</button></div>`).join('')}</div>` : ''}
   ${wishHTML()}
   <input class="search" data-in="col-q" placeholder="${esc(t('col.search'))}" value="${esc(S.f.q)}" aria-label="${esc(t('col.search'))}" autocomplete="off">
-  <div class="chips" id="col-chips">${chipsHTML(brands)}</div>
-  ${kindChips()}
-  <div class="row"><select class="g" data-ch="col-sort" aria-label="${esc(t('sort'))}">${SORTS.map((k, i) => `<option value="${k}" ${S.f.sort === k ? 'selected' : ''}>${esc(tl('sort.opts')[i])}</option>`).join('')}</select>
+  <div class="chips wrapc" id="col-chips">${chipsHTML(brands)}</div>
+  <div class="row tools"><select data-ch="col-sort" aria-label="${esc(t('sort'))}">${SORTS.map((k, i) => `<option value="${k}" ${S.f.sort === k ? 'selected' : ''}>${esc(tl('sort.opts')[i])}</option>`).join('')}</select>
+  ${kindSelect()}
   ${opt('carded') ? `<select data-ch="col-status" aria-label="${esc(t('f.status'))}"><option value="">${esc(t('all'))}</option><option value="carded" ${S.f.status === 'carded' ? 'selected' : ''}>${esc(t('carded'))}</option><option value="loose" ${S.f.status === 'loose' ? 'selected' : ''}>${esc(t('loose'))}</option></select>` : ''}
   <button type="button" class="pl" data-act="col-layout" aria-label="${esc(t('layout'))}">${S.f.layout === 'list' ? '▦' : '☰'}</button></div>
   <div id="list" class="${S.f.layout === 'grid' ? 'grid' : 'stack'}">${listHTML()}</div>`;
 }
-const chipsHTML = (brands) => `<button type="button" class="pl ${S.f.brand ? '' : 'on'}" data-act="col-brand" data-v="">${esc(t('all'))}</button>${[...brands].sort((a, b) => b[1] - a[1]).map(([b, n]) => `<button type="button" class="pl ${S.f.brand === b ? 'on' : ''}" data-act="col-brand" data-v="${esc(b)}">${esc(b)} ${n}</button>`).join('')}`;
+const FEW = 5;
+/** Most frequent makes first; the rest behind one button, so nothing has to be pushed sideways. */
+const chipsHTML = (brands) => {
+  const all = [...brands].sort((a, b) => (a[0] === 'Other') - (b[0] === 'Other') || b[1] - a[1]);
+  const show = S.f.allBrands || all.length <= FEW + 1 ? all : all.filter(([b], i) => i < FEW || b === S.f.brand);
+  return `<button type="button" class="pl ${S.f.brand ? '' : 'on'}" data-act="col-brand" data-v="">${esc(t('all'))}</button>${show.map(([b, n]) => `<button type="button" class="pl ${S.f.brand === b ? 'on' : ''}" data-act="col-brand" data-v="${esc(b)}">${esc(makeName(b))} ${n}</button>`).join('')}${all.length > FEW + 1 ? `<button type="button" class="pl" data-act="col-more" aria-expanded="${!!S.f.allBrands}">${S.f.allBrands ? esc(t('col.less')) : `+${all.length - show.length}`}</button>` : ''}`;
+};
+acts['col-more'] = () => { S.f.allBrands = !S.f.allBrands; hooks.refresh(); };
+const makeName = (b) => (b === 'Other' ? t('brand.other') : b);
 ins['col-q'] = (el) => { S.f.q = el.value; $('#list').innerHTML = listHTML(); };
 chs['col-sort'] = (el) => { S.f.sort = el.value; hooks.refresh(); };
 chs['col-status'] = (el) => { S.f.status = el.value; hooks.refresh(); };
@@ -181,18 +191,18 @@ function shopScore(pick, vars) {
     const lo = Math.min(...scores.map((r) => r.score)); const hi = Math.max(...scores.map((r) => r.score));
     conf = scores.length === 1 || hi - lo <= 10 ? 'mid' : 'low';
   }
-  if (!scores.length) return `<div class="scorebox"><b>${esc(t('chk.score'))}</b><p class="small">${esc(t('chk.conf.none'))}</p></div>`;
+  if (!scores.length) return `<div class="card"><b>${esc(t('chk.score'))}</b><p class="small">${esc(t('chk.conf.none'))}</p></div>`;
   const lo = Math.min(...scores.map((r) => r.score)); const hi = Math.max(...scores.map((r) => r.score));
   const top = scores.find((r) => r.score === hi);
   const val = lo === hi ? `${hi}` : `${lo}–${hi}`;
   const hasTH = vars.some((v) => v.ty === 'th' || v.ty === 'sth');
   const colourData = vars.some((v) => v.cf);
-  return `<div class="scorebox"><div class="row"><b class="g">${esc(t('chk.score'))}</b>${scorePill(top, val)}</div>
+  return `<details class="more"><summary>${esc(t('chk.score'))} ${scorePill(top, val)}${hasTH ? ' ⚠ TH' : ''}</summary>
   ${lo === hi ? '' : `<p class="small">${esc(t('chk.scoreRange', { a: lo, b: hi, n: scores.length }))}</p>`}
   <p class="small">${esc(t('chk.conf.' + conf))}</p>
   ${hasTH ? `<p class="warn">⚠ ${esc(t('chk.thWarn'))}</p><button type="button" class="btn s" data-act="th-guide">${esc(t('th.btn'))}</button>` : ''}
   ${colourData ? '' : `<p class="small">${esc(t('chk.dataWarn'))}</p>`}
-  <button type="button" class="btn s" data-act="rarity-how">${esc(t('rarity.how'))}</button></div>`;
+  <button type="button" class="btn s" data-act="rarity-how">${esc(t('rarity.how'))}</button></details>`;
 }
 
 const carChips = (cars, on) => `<div class="chips wrapc">${cars.map((x) => {
@@ -210,6 +220,9 @@ function currentCar() {
 
 const ownedLine = (o) => [o.snap.col || cname(o.snap.cf), o.snap.tp, [o.snap.ser, o.snap.y || ''].filter(Boolean).join(' ')].filter(Boolean).join(' · ') + (o.qty > 1 ? ` ×${o.qty}` : '');
 
+/** The colour of the verdict is never its only sign. */
+const SIGN = { green: '<span class="sign" aria-hidden="true">✓</span>', amber: '<span class="sign" aria-hidden="true">!</span>', red: '<span class="sign" aria-hidden="true">✕</span>' };
+
 function checkResult() {
   const c = S.chk;
   if (!c.q.trim()) {
@@ -226,7 +239,7 @@ function checkResult() {
   if (group && !c.pick) {
     buzz(25);
     const cars = group.cars.slice(0, 30);
-    return `<div class="vd ${group.level}" role="status" aria-live="polite"><h2>${esc(t('v.title.' + group.level))}</h2><p>${esc(group.owned ? t('v.group.owned', { n: group.owned, m: group.total }) : t('v.group.none', { m: group.total }))}</p></div>
+    return `<div class="vd ${group.level}" role="status" aria-live="polite"><h2>${SIGN[group.level]}${esc(t('v.title.' + group.level))}</h2><p>${esc(group.owned ? t('v.group.owned', { n: group.owned, m: group.total }) : t('v.group.none', { m: group.total }))}</p></div>
     <div class="card"><b>${esc(t('v.group.which'))}</b>${carChips(cars, null)}${group.total > cars.length ? `<p class="mu">${esc(t('v.group.more', { n: group.total - cars.length }))}</p>` : ''}</div>`;
   }
   const pick = found.find((x) => x.key === c.pick) || found[0];
@@ -239,15 +252,17 @@ function checkResult() {
   if (level === 'red') buzz([60, 40, 60]); else buzz(25);
   const stockOpen = !vars.length || (c.cf && !familiesOf(pick.key).some(([f]) => f === c.cf));
   return `${found.length > 1 ? `${group ? `<p class="small">${esc(t('chk.sharedCode', { n: group.total }))}</p>` : ''}${carChips(found, pick.key)}` : ''}
-  <div class="vd ${level}" role="status" aria-live="polite"><h2>${esc(t('v.title.' + level))}</h2><p>${esc(msg)}${v.sameProd ? ' ' + esc(t('v.sameProd')) : ''}</p>
+  <div class="vd ${level}" role="status" aria-live="polite"><h2>${SIGN[level]}${esc(t('v.title.' + level))}</h2><p>${esc(msg)}${v.sameProd ? ' ' + esc(t('v.sameProd')) : ''}</p>
   <div class="row wrap"><b>${esc(pick.name)}</b>${[...pick.bases].slice(0, 1).map((b) => `<span class="chip mono">${esc(b)}</span>`).join('')}</div>
   ${own1.length ? `<p class="small">${esc(t('chk.youHave'))}:</p><ul class="ownl">${own1.slice(0, 8).map((o) => `<li>${esc(ownedLine(o))}</li>`).join('')}</ul>` : ''}
-  <div class="row wrap"><button type="button" class="btn light" data-act="chk-add">${esc(level === 'red' ? t('chk.addAnyway') : t('add.title'))}</button>
+  ${wished(pick.key, c.cf) && level !== 'red' ? `<p class="small"><b>♥ ${esc(t('chk.wished'))}</b></p>` : ''}
+  <div class="row wrap vdbtns"><button type="button" class="btn light" data-act="chk-add">${esc(level === 'red' ? t('chk.addAnyway') : t('add.title'))}</button>
   <button type="button" class="btn light" data-act="wish-add" data-key="${esc(pick.key)}" data-name="${esc(pick.name)}" data-cf="${esc(c.cf || '')}">${isWished(pick.key, c.cf) ? '♥ ' + esc(t('wish.in')) : '♡ ' + esc(t('wish.add'))}</button></div></div>
   ${chosen ? versionDetailHTML(chosen) : ''}
   <div class="card vpick"><b>${esc(t(vars.length ? 'vp.title' : 'chk.colour'))}</b>${versionsHTML({ key: pick.key, cf: c.cf, vid: c.vid, q: c.q, act: 'chk-variant', famAct: 'chk-col', prod: c.prod, made: c.made })}
-  <details class="more" ${stockOpen ? 'open' : ''}><summary>${esc(t('vp.stock'))}</summary>${palettePicker(c.cf, 'chk-col', t('vp.stock'), true)}</details></div>
-  <div class="card">${shopScore(pick, vars)}</div>`;
+  <details class="more" ${stockOpen ? 'open' : ''}><summary>${esc(t('vp.stock'))}</summary>${palettePicker(c.cf, 'chk-col', t('vp.stock'), true)}</details>
+  ${vars.length > 1 ? `<button type="button" class="link" data-act="model-open" data-key="${esc(pick.key)}">${esc(t('mod.open'))} ›</button>` : ''}</div>
+  ${shopScore(pick, vars)}`;
 }
 
 acts['th-guide'] = () => {
@@ -272,7 +287,7 @@ chs['chk-q'] = async (el) => {
 acts['chk-recent'] = (el) => { Object.assign(S.chk, { q: el.dataset.name, cf: el.dataset.cf || '', pick: el.dataset.key, vid: null, ser: '' }); hooks.refresh(); };
 acts['chk-recent-clear'] = async () => { S.profile.recent = []; await saveProfile(); hooks.refresh(); };
 
-const redoCheck = () => { const r = $('#chk-res'); if (r) r.innerHTML = checkResult(); };
+const redoCheck = () => { const r = $('#chk-res'); if (r) r.innerHTML = checkResult(); $('#fab').hidden = S.shop || !!S.chk.q.trim(); };
 /** What was read from one car's base says nothing about the next car. */
 const dropClues = () => { if (S.chk.scan) Object.assign(S.chk, { prod: '', scan: false }); S.chk.made = ''; const p = $('#chk-prod'); if (p) p.value = S.chk.prod; };
 ins['chk-q'] = (el) => { dropClues(); Object.assign(S.chk, { q: el.value, pick: null, vid: null, ser: '', cf: '', opts: null }); redoCheck(); };
@@ -305,7 +320,7 @@ acts['miss-clear'] = async (el) => {
   if (Date.now() - missArm > 4000) { missArm = Date.now(); el.textContent = t('confirmTap'); return; }
   missArm = 0; await clearMissing(); hooks.refresh(); toast(t('removed'));
 };
-acts['shop-toggle'] = () => { S.shop = !S.shop; hooks.refresh(); };
+acts['shop-toggle'] = () => { S.shop = !S.shop; hooks.refresh(); window.scrollTo(0, 0); };
 
 chs['chk-photo'] = async (el) => {
   const f = el.files[0]; if (!f) return;
@@ -338,7 +353,7 @@ export function seriesHTML() {
   else if (tab === 'recent') a = a.filter((g) => g.have > 0).sort((x, y) => y.last - x.last);
   else if (tab === 'done') a = a.filter((g) => g.have === g.total).sort((x, y) => y.y - x.y);
   else a = a.sort((x, y) => y.y - x.y || x.name.localeCompare(y.name));
-  const rows = a.slice(0, 80).map((g, i) => `<button type="button" class="card row it" style="--i:${Math.min(i, 12)}" data-act="series-open" data-id="${esc(g.id)}">${ring(g.pct, `${g.have}/${g.total}`)}<span class="g"><b>${esc(g.name)}</b><span class="mu">${esc(g.y)} · ${esc(t('series.missing', { n: g.total - g.have }))}</span></span><span class="mu">›</span></button>`).join('');
+  const rows = a.slice(0, 80).map((g, i) => `<button type="button" class="card row it" style="--i:${Math.min(i, 12)}" data-act="series-open" data-id="${esc(g.id)}">${ring(g.pct, `${g.have}/${g.total}`)}<span class="g"><b>${esc(g.name)}</b><span class="mu">${esc(g.y)} · ${esc(t('series.missing', { n: g.total - g.have }))} · ${esc(t('series.vers', { a: g.vHave, b: g.vTotal }))}</span></span><span class="mu">›</span></button>`).join('');
   return `${hdr(t('series.title'), t('series.sub'))}
   <div class="chips wrapc">${['close', 'recent', 'done', 'all'].map((k) => `<button type="button" class="pl ${tab === k ? 'on' : ''}" data-act="series-tab" data-v="${k}">${esc(t('series.tab.' + k))}</button>`).join('')}</div>
   <input class="search" data-in="series-q" placeholder="${esc(t('series.search'))}" value="${esc(S.serQ || '')}" autocomplete="off">
@@ -348,11 +363,18 @@ acts['series-tab'] = (el) => { S.serTab = el.dataset.v; hooks.refresh(); };
 ins['series-q'] = (el) => { S.serQ = el.value; clearTimeout(ins._st); ins._st = setTimeout(() => { const keep = el.selectionStart; hooks.refresh(); const n = $('[data-in="series-q"]'); n?.focus(); try { n.setSelectionRange(keep, keep); } catch { /* */ } }, 220); };
 acts['series-open'] = (el) => {
   const g = prog().find((x) => x.id === el.dataset.id); if (!g) return;
-  const cell = (it, ok) => `<button type="button" class="card row cell ${ok ? 'ok' : 'miss'}" ${ok ? '' : `data-act="add-casting" data-key="${esc(it.key)}"`}><span class="g"><b>${esc(it.name)}</b><span class="mu">${ok ? '✓ ' + esc(t('series.own')) : esc(t('series.miss'))}</span></span></button>`;
-  openSheet(`<h2>${esc(g.name)} <span class="mu">${esc(g.y)}</span></h2><div class="row">${ring(g.pct, `${g.have}/${g.total}`)}<p class="g mu">${esc(t('series.missing', { n: g.total - g.have }))}</p></div>
+  const cell = (it, ok) => `<button type="button" class="card row cell ${ok ? 'ok' : 'miss'}" data-act="model-open" data-key="${esc(it.key)}"><span class="g"><b>${esc(it.name)}</b><span class="mu">${ok ? '✓ ' + esc(t('series.own')) : esc(t('series.miss'))}</span></span></button>`;
+  openSheet(`<h2>${esc(g.name)} <span class="mu">${esc(g.y)}</span></h2><div class="row">${ring(g.pct, `${g.have}/${g.total}`)}<p class="g mu">${esc(t('series.missing', { n: g.total - g.have }))}<br>${esc(t('series.vers', { a: g.vHave, b: g.vTotal }))}</p></div>
+  ${g.missing.length ? `<button type="button" class="btn s" data-act="series-wish" data-id="${esc(g.id)}">♡ ${esc(t('series.wish', { n: g.missing.length }))}</button>` : ''}
   ${g.missing.length ? `<h3>${esc(t('series.miss'))}</h3><div class="grid2">${g.missing.map((i) => cell(i, false)).join('')}</div>` : ''}
   ${g.owned.length ? `<h3>${esc(t('series.own'))}</h3><div class="grid2">${g.owned.map((i) => cell(i, true)).join('')}</div>` : ''}
   <button type="button" class="btn s" data-act="sheet-close">${esc(t('close'))}</button>`);
+};
+
+acts['series-wish'] = async (el) => {
+  const g = prog().find((x) => x.id === el.dataset.id); if (!g) return;
+  const n = await addWishes(g.missing.map((it) => ({ key: it.key, name: it.name, ser: `${g.name} ${g.y}` })));
+  el.disabled = true; hooks.refresh(); toast(n ? t('series.wished', { n }) : t('wish.in'));
 };
 
 /* =============================== STATS =============================== */
@@ -388,7 +410,7 @@ export function statsHTML() {
   const tiers = new Map(Array.from({ length: 5 }, (_, i) => [t('tier.' + i), 0]));
   scored.forEach((x) => tiers.set(t('tier.' + x.r.tier), tiers.get(t('tier.' + x.r.tier)) + x.o.qty));
   const dec = tally((o) => { const y = o.snap.cy || o.snap.y; return y ? `${String(y).slice(0, 3)}0s` : ''; });
-  const third = opt('carded') ? [t('carded'), list.filter((o) => o.st === 'carded').reduce((a, o) => a + o.qty, 0)] : [t('stats.brands'), new Set(list.map((o) => brandOf(o.snap.name))).size];
+  const third = opt('carded') ? [t('carded'), list.filter((o) => o.st === 'carded').reduce((a, o) => a + o.qty, 0)] : [t('stats.brands'), new Set(list.map((o) => brandOf(o.snap.name)).filter((b) => b !== 'Other')).size];
   const dupes = list.filter((o) => o.qty > 1).reduce((a, o) => a + o.qty - 1, 0);
   return `${hdr(t('stats.title'))}
   <div class="stats">${[[t('stats.cars'), cars], [t('stats.models'), own.models], third].map(([l, n]) => `<div class="stat"><b>${n}</b><span>${esc(l)}</span></div>`).join('')}</div>
@@ -397,7 +419,7 @@ export function statsHTML() {
   <div class="card row"><div class="g"><div class="mu">${esc(t('stats.rarity'))} <span class="chip">${esc(t('rarity.est'))}</span></div><div class="bignum">${avg}</div></div><button type="button" class="pl" data-act="rarity-how" aria-label="${esc(t('rarity.how'))}">?</button></div>
   <div class="card"><h3>${esc(t('stats.rarest'))}</h3>${top.map(({ o, r }) => `<button type="button" class="row linkrow pad" data-act="open-car" data-id="${o.id}">${dot(o.snap.cf)}<span class="g">${esc(o.snap.name)}</span>${pill(o.snap)}</button>`).join('') || `<p class="mu">${esc(t('stats.nodata'))}</p>`}</div>
   <div class="card"><h3>${esc(t('stats.byTier'))}</h3>${bars(tiers)}</div>
-  <div class="card"><h3>${esc(t('stats.byBrand'))}</h3>${bars(tally((o) => brandOf(o.snap.name)))}</div>
+  <div class="card"><h3>${esc(t('stats.byBrand'))}</h3>${bars(tally((o) => makeName(brandOf(o.snap.name))))}</div>
   <div class="card"><h3>${esc(t('stats.byColour'))}</h3>${bars(tally((o) => (o.snap.cf ? cname(o.snap.cf) : '')))}</div>
   <div class="card"><h3>${esc(t('stats.byCountry'))}</h3>${bars(tally((o) => o.snap.made))}</div>
   <div class="card"><h3>${esc(t('stats.byDecade'))}</h3>${bars(dec)}</div>`;

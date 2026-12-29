@@ -12,15 +12,23 @@ export const BRANDS = [
 const SORTED = [...BRANDS].sort((a, b) => b.length - a.length);
 const ALIAS = { Chevy: 'Chevrolet', VW: 'Volkswagen', Mercedes: 'Mercedes-Benz', DMC: 'DeLorean' };
 
+/** Cars the wiki names without their make ("Corvette C8.R"). */
+const MODELS = [
+  ['Chevrolet', 'corvette|camaro|chevelle|impala|nova|bel air|el camino|silverado|monte carlo|blazer'], ['Ford', 'mustang|f-?150|bronco|thunderbird|gt-?40|falcon|torino|fairlane|ranchero|escort'],
+  ['Dodge', 'challenger|viper|dodge charger'], ['Plymouth', 'barracuda|hemi cuda|road runner|gtx'], ['Pontiac', 'firebird|gto|trans am'], ['Nissan', 'skyline|silvia|fairlady|180sx|r3[2-5]'], ['Toyota', 'supra|ae-?86|land cruiser|hilux'],
+  ['Volkswagen', 'beetle|kafer|karmann ghia|drag bus|golf gti'], ['Lamborghini', 'countach|gallardo|huracan|aventador|murcielago|diablo|miura|sesto elemento'], ['Mazda', 'rx-?[378]|miata'], ['Honda', 'civic|s2000|nsx'], ['Shelby', 'cobra'], ['Subaru', 'wrx|impreza'], ['Mitsubishi', 'lancer evo\\w*|pajero'],
+].map(([b, re]) => [b, new RegExp(`(?:^| )(?:${re})(?: |$)`)]);
+/** Makes that are also ordinary words: they only count at the start of the name. */
+const WORDS = new Set(['Ram', 'MG', 'Mini', 'Mack', 'Mercury', 'Genesis', 'Alpine', 'Williams', 'Lola', 'Tucker', 'Haas', 'Kia', 'DMC', 'Fiat', 'Shelby', 'Lotus', 'Lincoln', 'Red Bull', 'Scion', 'Morris']);
+
+/** The make of a car, or 'Other' - never a make invented from the first word of a fantasy car's name. */
 export function brandOf(name) {
-  const s = String(name ?? '').replace(/^['’]?\d{2,4}\s+/, '').replace(/^custom\s+|^toon'?d\s+|^lb[\s-]?(works|super silhouette)?\s*/i, '');
-  const low = s.toLowerCase();
-  for (const b of SORTED) {
-    const bl = b.toLowerCase();
-    if (low === bl || low.startsWith(bl + ' ') || low.startsWith(bl + '-')) return ALIAS[b] || b;
-  }
-  const w = s.split(/\s+/)[0] || '';
-  return w ? w[0].toUpperCase() + w.slice(1) : 'Other';
+  const s = String(name ?? '').replace(/^['’]?\d{2,4}\s+/, '').replace(/^custom\s+|^toon'?d\s+|^lb[\s-]?(works|super silhouette)?\s*/i, '').replace(/^['’]?\d{2,4}\s+/, '');
+  const low = ` ${s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')} `;
+  for (const b of SORTED) { const bl = b.toLowerCase(); if (low.startsWith(` ${bl} `) || low.startsWith(` ${bl}-`)) return ALIAS[b] || b; }
+  for (const b of SORTED) if (!WORDS.has(b) && low.includes(` ${b.toLowerCase()} `)) return ALIAS[b] || b;
+  for (const [b, re] of MODELS) if (re.test(low)) return b;
+  return 'Other';
 }
 
 // Categories used in onboarding to personalise suggestions.

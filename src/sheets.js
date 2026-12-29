@@ -20,6 +20,7 @@ import { dot, thumb, pill, scorePill, traits, typeOptions, palettePicker, field,
 
 let A = null; // add/edit flow state
 
+const mk = (c) => (c.brand === 'Other' ? '' : c.brand);
 const years = (c) => (c.y1 ? (c.y0 === c.y1 ? `${c.y0}` : `${c.y0}–${c.y1}`) : '');
 
 /* =============================== ADD FLOW =============================== */
@@ -51,7 +52,7 @@ function resultRows() {
     const mine = ownedOf(c.key);
     const n = mine.reduce((a, o) => a + o.qty, 0);
     const cols = [...new Set(mine.map((o) => o.snap.cf).filter(Boolean))].slice(0, 6);
-    return `<button type="button" class="card row it" data-act="add-pick" data-key="${esc(c.key)}"><span class="g"><b>${esc(c.name)}</b><span class="mu">${esc([c.brand, years(c), c.count ? t('add.nvar', { n: c.count }) : t('add.yours')].filter(Boolean).join(' · '))}</span>${cols.length ? `<span class="mini">${cols.map((x) => dot(x)).join('')}</span>` : ''}</span>${n ? `<span class="chip ok">✓ ×${n}</span>` : ''}</button>`;
+    return `<button type="button" class="card row it" data-act="add-pick" data-key="${esc(c.key)}"><span class="g"><b>${esc(c.name)}</b><span class="mu">${esc([mk(c), years(c), c.count ? t('add.nvar', { n: c.count }) : t('add.yours')].filter(Boolean).join(' · '))}</span>${cols.length ? `<span class="mini">${cols.map((x) => dot(x)).join('')}</span>` : ''}</span>${n ? `<span class="chip ok">✓ ×${n}</span>` : ''}</button>`;
   }).join('');
 }
 
@@ -93,7 +94,7 @@ chs['add-ocr'] = async (el) => {
       const g = A.guess; const got = [g.code && `${t('f.toy')}: ${g.code}`, g.names[0] && `${t('f.name')}: ${g.names[0]}`].filter(Boolean).join(' · ');
       box.innerHTML = `<p class="mu">${esc(t('ocr.nomatch'))}</p>${got ? `<div class="card nf"><b>${esc(t('add.ocrGot'))}</b><p class="mu">${esc(got)}</p><button type="button" class="btn primary" data-act="add-manual">${esc(t('add.ocrBtn'))}</button></div>` : ''}<pre class="ocr">${esc(text.trim().slice(0, 300))}</pre>`; return;
     }
-    box.innerHTML = `<p class="mu">${esc(t(hits[0].sure ? 'ocr.found' : 'ocr.which'))}</p>` + hits.map((c) => `<button type="button" class="card row it" data-act="add-pick" data-key="${esc(c.key)}"><span class="g"><b>${esc(c.name)}</b><span class="mu">${esc([c.brand, years(c)].filter(Boolean).join(' · '))}</span></span><span class="chip">${c.sure ? '✓' : '~'}</span></button>`).join('');
+    box.innerHTML = `<p class="mu">${esc(t(hits[0].sure ? 'ocr.found' : 'ocr.which'))}</p>` + hits.map((c) => `<button type="button" class="card row it" data-act="add-pick" data-key="${esc(c.key)}"><span class="g"><b>${esc(c.name)}</b><span class="mu">${esc([mk(c), years(c)].filter(Boolean).join(' · '))}</span></span><span class="chip">${c.sure ? '✓' : '~'}</span></button>`).join('');
   } catch (e) { if (e?.message !== 'stale') toast(t('ocr.unavailable'), 4000); }
 };
 
@@ -318,7 +319,7 @@ function carHTML(o) {
   ${o.note ? `<p class="mu">${esc(o.note)}</p>` : ''}
   ${sibs.length ? `<p class="mu">${esc(t('car.variants', { n: sibs.length, m: new Set(ownedOf(model).map((x) => x.vid).filter(Boolean)).size }))}</p><div class="sw">${sibs.slice(0, 60).map((v) => `<span class="dot lg" title="${esc(v.col)}" style="background:${PALETTE[v.cf] || 'transparent'};opacity:${own.byVid.has(v.id) ? 1 : 0.25}"></span>`).join('')}</div>` : ''}
   ${mine.length ? `<p class="mu">${esc(t('car.otherOwned'))}: ${mine.map((x) => esc(x.snap.col || cname(x.snap.cf))).join(', ')}</p>` : ''}
-  <div class="row wrap"><button type="button" class="btn s" data-act="rarity-how" data-id="${o.id}">${esc(t('rarity.how'))}</button>${sibs.length > 1 || (sibs.length && !o.vid) ? `<button type="button" class="btn s" data-act="car-ver" data-id="${o.id}">${esc(t('car.ver'))}</button>` : ''}<button type="button" class="btn s" data-act="car-edit" data-id="${o.id}">${esc(t('edit'))}</button></div>
+  <div class="row wrap"><button type="button" class="btn s" data-act="rarity-how" data-id="${o.id}">${esc(t('rarity.how'))}</button>${sibs.length > 1 || (sibs.length && !o.vid) ? `<button type="button" class="btn s" data-act="car-ver" data-id="${o.id}">${esc(t('car.ver'))}</button>` : ''}${sibs.length ? `<button type="button" class="btn s" data-act="model-open" data-key="${esc(model)}">${esc(t('mod.open'))}</button>` : ''}<button type="button" class="btn s" data-act="car-edit" data-id="${o.id}">${esc(t('edit'))}</button></div>
   <button type="button" class="btn danger" data-act="car-del" data-id="${o.id}">${esc(t('car.remove'))}</button>`;
 }
 

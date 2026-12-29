@@ -48,6 +48,17 @@ await ok('film, game or racing, from the series', async () => {
   assert.deepEqual(themeOf('Fast & Furious: Boost Mode'), { kind: 'film', name: 'Fast & Furious' }); assert.equal(themeOf('Need For Speed').kind, 'game'); assert.equal(themeOf('Formula One 5-Pack').kind, 'race'); assert.equal(themeOf('HW Dirt'), null); assert.equal(themeOf(''), null);
 });
 
+await ok('series cut in two by the wiki splitter are whole again; real names stay', async () => {
+  const { repairSeries, GENERIC } = await L('/shared/series.js');
+  assert.deepEqual(repairSeries('HW Exotics 1', '0/10'), { ser: 'HW Exotics', num: '10/10' }); assert.deepEqual(repairSeries('Ferrari Racer 2', '3/24'), { ser: 'Ferrari Racer', num: '23/24' });
+  for (const [s, n] of [['Formula 1', '1/5'], ['Fast & Furious Series 1', '1/12'], ['Test 1', '6/12'], ['HW Exotics', '10/10'], ['Test 1', ''], ['', '0/10']]) assert.equal(repairSeries(s, n), null, s + n);
+  for (const x of ['List', 'Vehicles', 'Multipack Exclusive', '5-Pack', '', 'Mainline']) assert.ok(GENERIC.test(x), x); for (const x of ['HW Exotics', 'Vehicles of War', 'Batman 5-Pack']) assert.ok(!GENERIC.test(x), x);
+  assert.equal(cat.rowToVariant(['s1', 'Test Coupe', 'QQA01', 'Blue', 'HW Exotics 1', 2024, 'm', '0/10']).ser, 'HW Exotics');
+});
+await ok('a make is never invented from the first word', () => {
+  for (const [n, b] of [["'20 Toyota GR Supra", 'Toyota'], ['Corvette C8.R', 'Chevrolet'], ["Custom '67 Mustang", 'Ford'], ["Toon'd '83 Chevy Silverado", 'Chevrolet'], ['Lamborghini Huracán', 'Lamborghini'], ['Alfa Romeo Giulia Sprint GTA', 'Alfa Romeo'], ['Batman', 'Other'], ['Twin Mill', 'Other'], ['Ram 1500', 'Ram'], ['Battering Ram Truck', 'Other'], ['Mini Cooper', 'Mini'], ['', 'Other']]) assert.equal(brandOf(n), b, n);
+});
+
 console.log('crypto');
 await ok('AES-GCM roundtrip + wrong password fails', async () => {
   const env = await encryptJSON({ a: 1, s: 'ăâîșț' }, 'secret-pass', 1000);
@@ -447,6 +458,11 @@ await ok('the wrong version was saved: change it and keep everything that is his
 await ok('cars saved as mainline only by default follow the better line rule without a question', async () => {
   upd([R0('q1', 'Test Coupe', 'QQA01', 'Blue', 'Test 5-Pack', 2024)], 41); await put([{ id: 'l', vid: 'q1', qty: 1, prod: '', snap: { ...St.makeSnap(cat.cat.byId.get('q1')), ty: 'm' } }]);
   await Rf.refreshCars(); assert.equal(mine('l').snap.ty, 'mp'); assert.equal(Rf.questions().length, 0);
+});
+await ok('wishlist: many at once, nothing twice, nothing lost', async () => {
+  const Mo = await L('/src/model.js'); St.S.profile.wish = [{ key: 'old', name: 'Old', cf: 'red', ts: 1 }];
+  assert.equal(await Mo.addWishes([{ key: 'a', name: 'A', ser: 'S 2024' }, { key: 'a', name: 'A' }, { key: 'old', name: 'Old', cf: 'red' }, { key: 'old', name: 'Old' }]), 2); assert.equal(St.S.profile.wish.length, 3); assert.ok(St.S.profile.wish.some((w) => w.key === 'old' && w.cf === 'red'));
+  assert.equal(await Mo.addWishes(Array.from({ length: 2000 }, (_, i) => ({ key: 'k' + i, name: 'K' + i }))), Mo.WISH_MAX - 3); assert.equal(St.S.profile.wish.at(-1).key, 'old', 'the old ones stay'); St.S.profile.wish = [];
 });
 await ok('an interrupted update changes nothing; a deleted car is not brought back', async () => {
   const pid = St.S.profile.id; const before = JSON.stringify(await inDb(pid)); const ids = S.own.list.map((o) => o.id);

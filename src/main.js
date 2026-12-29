@@ -42,7 +42,8 @@ export function render() {
   $('#view').innerHTML = VIEWS[S.tab]();
   $('#nav').innerHTML = TABS.map(([k, ic]) => `<button type="button" class="${S.tab === k ? 'on' : ''}" data-act="tab" data-v="${k}" ${S.tab === k ? 'aria-current="page"' : ''}><b aria-hidden="true">${ic}</b>${t('tab.' + k)}</button>`).join('');
   $('#fab').textContent = t('add.fab');
-  $('#fab').hidden = S.tab === 'set' || (S.shop && S.tab === 'chk');
+  // On the Check tab the result has its own "Add", for exactly the car shown; a floating one would only cover the verdict.
+  $('#fab').hidden = S.tab === 'set' || (S.tab === 'chk' && (S.shop || !!S.chk.q.trim()));
   $('#lock').hidden = true;
   window.scrollTo(0, scroll);
 }
@@ -71,6 +72,11 @@ hooks.maybeLock = () => { if (S.profile.pin) { S.locked = true; } render(); auto
 hooks.dataPass = autoRefresh;
 
 acts.tab = (el) => { S.tab = el.dataset.v; if (S.tab !== 'chk') S.shop = false; render(); window.scrollTo(0, 0); };
+
+/* ---------- fixed size, like an app: no pinch zoom, no double-tap zoom ---------- */
+// iPhone ignores user-scalable=no in the page header, so the gestures themselves are declined.
+for (const e of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(e, (x) => x.preventDefault(), { passive: false });
+document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 
 /* ---------- delegated events ---------- */
 document.addEventListener('click', (e) => {

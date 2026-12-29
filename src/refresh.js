@@ -99,7 +99,7 @@ async function commit(ids, edit, metas) {
 const undoKey = () => `refreshUndo:${S.profile.id}`;
 const seenKey = () => `refreshSeen:${S.profile.id}`;
 const knownKey = () => `known:${S.profile.id}`;
-const RULES = 2; // raise it when the app itself learns to read the same data better, so the cars are looked at again
+const RULES = 3; // raise it when the app itself learns to read the same data better, so the cars are looked at again
 const stamp = () => `${cat.manifest?.version ?? 0}|${cat.manifest?.built ?? ''}|${RULES}`;
 
 export const isDue = async () => !!cat.list.length && !cat.seed && (await db.getMeta(seenKey())) !== stamp();
