@@ -6,6 +6,7 @@ import { t } from './i18n.js';
 import { own, variantsOf, nearCodes, versionFit, batchYear } from './search.js';
 import { rarityBreakdown } from './rarity.js';
 import { dot, cname, typeLabel, scorePill, traits } from './common.js';
+import { versionLines, twinsOf, markNote } from './vlines.js';
 import { showBox, showCar, boxCode, codeKind } from './codes.js';
 
 const LIMIT = 40;
@@ -41,9 +42,9 @@ export function versionsHTML({ key, cf = '', vid = null, q = '', act, famAct, pr
   list = list.slice().sort((a, b) => fit(b) - fit(a) || (onCard(b) ? 1 : 0) - (onCard(a) ? 1 : 0) || (b.y || 0) - (a.y || 0));
   const rows = list.slice(0, LIMIT).map((v) => {
     const n = qtyOf(v.id); const on = v.id === vid;
-    return `<button type="button" class="card row it vrow ${on ? 'sel' : ''} ${onCard(v) ? 'hl' : ''}" data-act="${act}" data-id="${esc(v.id)}" aria-pressed="${on}">${dot(v.cf, 'lg', v.cf2)}<span class="g"><b>${esc(v.col || t('add.colourUnknown'))}</b><span class="mu">${esc([v.y || '', v.ser, typeLabel(v.ty)].filter(Boolean).join(' · '))}</span>${v.tp || v.wh || v.cn ? `<span class="mu deco">${esc([v.cn, v.tp, v.wh].filter(Boolean).join(' · '))}</span>` : ''}</span><span class="right">${boxCode(v) || onCard(v) ? `<span class="chip mono">${esc(boxCode(v) || code)}</span>` : ''}${onCard(v) ? `<span class="chip">${esc(t('add.onCard'))}</span>` : ''}${likely(v) ? `<span class="chip ok">${esc(t('vp.likely'))}</span>` : ''}${n ? `<span class="chip ok">✓ ×${n}</span>` : ''}</span></button>`;
+    return `<button type="button" class="card row it vrow ${on ? 'sel' : ''} ${onCard(v) ? 'hl' : ''}" data-act="${act}" data-id="${esc(v.id)}" aria-pressed="${on}">${dot(v.cf, 'lg', v.cf2)}<span class="g"><b>${esc(v.col || t('add.colourUnknown'))}</b>${versionLines(v, { twins: twinsOf(v, all) })}</span><span class="right">${boxCode(v) || onCard(v) ? `<span class="chip mono">${esc(boxCode(v) || code)}</span>` : ''}${onCard(v) ? `<span class="chip">${esc(t('add.onCard'))}</span>` : ''}${likely(v) ? `<span class="chip ok">${esc(t('vp.likely'))}</span>` : ''}${n ? `<span class="chip ok">✓ ×${n}</span>` : ''}</span></button>`;
   }).join('');
-  return `${clue ? `<p class="small">${esc(clue)}</p>` : ''}${chips}<p class="mu">${esc(known ? t('vp.inColour', { n: list.length, c: cname(cf) }) : t('vp.all', { n: all.length }))}</p><div class="stack">${rows}</div>${list.length > LIMIT ? `<p class="mu">${esc(t('vp.more', { n: list.length - LIMIT }))}</p>` : ''}`;
+  return `${clue ? `<p class="small">${esc(clue)}</p>` : ''}${chips}<p class="mu">${esc(known ? t('vp.inColour', { n: list.length, c: cname(cf) }) : t('vp.all', { n: all.length }))}</p>${markNote(rows)}<div class="stack">${rows}</div>${list.length > LIMIT ? `<p class="mu">${esc(t('vp.more', { n: list.length - LIMIT }))}</p>` : ''}`;
 }
 
 /** Everything known about one version. What the database lacks is said, not hidden. */

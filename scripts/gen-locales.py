@@ -116,7 +116,9 @@ for k,e,r in [
  ('code.boxOpt','Code on the box (optional)','Cod pe cutie (opțional)'),
  ('code.tryBox','A new car may not be known by the code under it yet. If you still have the box, type the code on it.','O mașină nouă poate să nu fie cunoscută încă după codul de sub ea. Dacă mai ai cutia, scrie codul de pe cutie.'),
  ('code.isBox','{c} is a code from the box. It belongs to the version marked below.','{c} e un cod de pe cutie. E al versiunii marcate mai jos.'),
- ('code.batchHelp','A letter and two digits, stamped near the code (e.g. U03A). It tells the year, and the likely version comes first.','O literă și două cifre, ștanțate lângă cod (ex. U03A). Spune anul, iar versiunea probabilă apare prima.')]: a(k,e,r)
+ ('v.num','no. {n}','nr. {n}'),('v.rubber','rubber tyres','cauciuc'),
+ ('v.marked','<mark>Marked</mark>: only this version has it, among those of the same colour.','<mark>Marcat</mark>: are doar versiunea asta, dintre cele de aceeași culoare.'),
+ ('code.batchHelp','A letter and two digits, stamped near the code (e.g. U03A). It tells the year, and the likely version comes first. The year next to © belongs to the mould, not to your car.','O literă și două cifre, ștanțate lângă cod (ex. U03A). Spune anul, iar versiunea probabilă apare prima. Anul de lângă © e al matriței, nu al mașinii.')]: a(k,e,r)
 a('add.onCard','on the box','de pe cutie')
 a('add.whyPick','{c} is under all {n} versions of this model, so it does not tell them apart. Pick yours by colour, graphics and batch.','{c} e scris sub toate cele {n} versiuni ale modelului, deci nu le deosebește. Alege-o pe a ta după culoare, desen și lot.')
 a('add.sharedCode','{n} cars carry this code — pick yours','{n} mașini au acest cod — alege-o pe a ta')

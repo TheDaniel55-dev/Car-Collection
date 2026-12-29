@@ -5,6 +5,9 @@ import { openSheet } from './ui.js';
 import { acts } from './registry.js';
 
 export const NEWS = [
+  { id: '2026-12-29-f', date: '29.12.2026',
+    ro: ['Fiecare versiune din listă arată și numărul în serie (ex. 4/5) și țara, iar desenul și roțile au eticheta lor.', 'La versiunile de aceeași culoare e marcat ce are doar una dintre ele, ca să o recunoști pe a ta.', 'Anul de lângă © (ex. 2016) e al matriței. Anul mașinii îl spune lotul: U03A = 2025.'],
+    en: ['Every version in the list also shows its number in the series (e.g. 4/5) and the country, and graphics and wheels have their own label.', 'Among versions of the same colour, what only one of them has is marked, so you can spot yours.', 'The year next to © (e.g. 2016) belongs to the mould. The batch tells the year of the car: U03A = 2025.'] },
   { id: '2026-12-29-e', date: '29.12.2026',
     ro: ['Alegi ce cod folosești: cel de sub mașină sau cel de pe cutie. Pornește pe „Sub mașină”, iar codurile de pe cutii nu mai apar. Se schimbă din Setări.', 'Codul de sub mașină spune modelul. Versiunea o alegi după culoare, desen și lot, iar lotul (ex. U03A) o pune prima pe cea probabilă.', 'Codul citit de tine de sub mașină are prioritate față de baza de date. Îl corectezi direct în pagina mașinii.', 'Codul de pe cutie rămâne opțional, pentru mașinile noi care nu se găsesc încă după codul de sub ele.'],
     en: ['Choose which code you use: the one under the car or the one on the box. It starts with "Under the car", and box codes no longer show. Change it in Settings.', 'The code under the car names the model. Pick the version by colour, graphics and batch; the batch (e.g. U03A) puts the likely one first.', 'The code you read under your car wins over the database. Correct it right on the page of the car.', 'The box code stays optional, for new cars not yet found by the code under them.'] },

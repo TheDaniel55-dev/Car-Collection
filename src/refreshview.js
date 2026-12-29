@@ -7,6 +7,8 @@ import { cat } from './catalogue.js';
 import { openSheet, setSheet, closeSheet, closeAllSheets, sheetOpen, toast } from './ui.js';
 import { acts, hooks } from './registry.js';
 import { dot, cname, typeLabel } from './common.js';
+import { variantsOf } from './search.js';
+import { versionLines, twinsOf } from './vlines.js';
 import { proposals, applyProposal, skipProposal } from './rematch.js';
 import { isDue, refreshCars, questions, pickVersion, acceptDiff, keepMine, lastRefresh, undoRefresh } from './refresh.js';
 
@@ -17,7 +19,7 @@ let R = { done: [], fresh: [], q: [], hand: [], undo: false };
 const show = (f, x) => (f === 'ty' ? typeLabel(x) : f === 'cf' ? cname(x) : String(x || '—'));
 const what = (set) => Object.entries(set).filter(([f]) => f !== 'toy' || showBox()).map(([f, x]) => `${t(LABEL[f] || f)}: ${show(f, x)}`).join(' · ');
 const about = (s) => [s.col || (s.cf ? cname(s.cf) : ''), s.ser, s.y || ''].filter(Boolean).join(' · ');
-const row = (v, act, extra = '') => `<button type="button" class="card row it vrow" data-act="${act}" data-id="${esc(v.id)}" ${extra}>${dot(v.cf, 'lg', v.cf2)}<span class="g"><b>${esc(act === 'rf-open' ? v.name : v.col || t('add.colourUnknown'))}</b><span class="mu">${esc([act === 'rf-open' ? v.col : '', v.y || '', v.ser, typeLabel(v.ty)].filter(Boolean).join(' · '))}</span>${v.tp || v.wh ? `<span class="mu deco">${esc([v.tp, v.wh].filter(Boolean).join(' · '))}</span>` : ''}</span>${boxCode(v) ? `<span class="chip mono">${esc(boxCode(v))}</span>` : ''}</button>`;
+const row = (v, act, extra = '') => `<button type="button" class="card row it vrow" data-act="${act}" data-id="${esc(v.id)}" ${extra}>${dot(v.cf, 'lg', v.cf2)}<span class="g"><b>${esc(act === 'rf-open' ? v.name : v.col || t('add.colourUnknown'))}</b>${versionLines(v, { first: act === 'rf-open' ? v.col : '', twins: act === 'rf-open' ? [] : twinsOf(v, variantsOf(v.k)) })}</span>${boxCode(v) ? `<span class="chip mono">${esc(boxCode(v))}</span>` : ''}</button>`;
 
 function questionHTML(q, i) {
   const s = q.rec.snap;

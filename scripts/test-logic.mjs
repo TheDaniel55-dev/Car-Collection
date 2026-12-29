@@ -517,5 +517,18 @@ await ok('the code he reads under his car is never replaced by the database', as
 await ok('no choice made yet: under the car; the choice travels with the profile', async () => {
   delete St.S.profile.opts.codes; await St.saveProfile(); assert.equal(S.prefs.codes, 'car'); St.S.profile.opts.codes = 'box'; await St.saveProfile(); assert.equal(S.prefs.codes, 'box'); delete St.S.profile.opts.codes; await St.saveProfile();
 });
+await ok('a version row says number, country, graphics, wheels, and marks what only it has', async () => {
+  const X = await L('/src/vlines.js');
+  const V = (id, y, num, tp, wh, made = 'Thailand') => cat.rowToVariant([id, 'Test Twin', 'QQ' + id, 'Orange', 'Film Set', y, 'p', num, 'QQD51', tp, wh, '', made]);
+  const a = V('t1', 2023, '5/5', 'Detailed headlights and taillights, black stripe down body', 'RRSteelie'); const b = V('t2', 2025, '4/5', 'Detailed headlights, taillights, "GTA, Junior" on trunk', 'Gray SRR');
+  const h = X.versionLines(b, { twins: X.twinsOf(b, [a, b]) });
+  for (const w of ['2025', 'Film Set', '4/5', 'Thailand']) assert.ok(h.includes(w), w);
+  assert.ok(h.includes('<mark>&quot;GTA, Junior&quot; on trunk</mark>'), h); assert.ok(h.includes('<mark>Gray SRR</mark>')); assert.ok(!h.includes('<mark>Detailed')); assert.ok(!h.includes('<mark>Thailand'));
+  assert.ok(!X.versionLines(b).includes('<mark>'), 'nothing to compare with');
+  const c = V('t3', 2024, '', '', '', ''); const e = X.versionLines(c, { twins: [a] }); assert.ok(!/<i>|undefined|null/.test(e), 'what is missing is left out: ' + e);
+  assert.ok(!X.versionLines(b, { twins: [c] }).includes('<mark>'), 'unknown is not different');
+  assert.ok(X.onlyHere('<b>x</b>', ['y']).includes('&lt;b&gt;'), 'wiki text stays text');
+  assert.equal(X.twinsOf(a, [a, ...Array.from({ length: 7 }, (_, i) => V('u' + i, 2020, '', 'x', 'y'))]).length, 0);
+});
 await server.close();
 console.log(process.exitCode ? 'FAILED' : `all ${n} logic tests passed`);

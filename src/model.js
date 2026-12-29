@@ -7,7 +7,8 @@ import { cat } from './catalogue.js';
 import { own, castingByKey, variantsOf } from './search.js';
 import { openSheet, setSheet, closeAllSheets, toast } from './ui.js';
 import { acts, hooks } from './registry.js';
-import { dot, cname, typeLabel } from './common.js';
+import { dot, cname } from './common.js';
+import { versionLines, twinsOf, markNote } from './vlines.js';
 import { versionDetailHTML } from './versions.js';
 
 const STEP = 60;
@@ -25,12 +26,12 @@ function modelHTML() {
   const chips = Object.keys(FILTER).map((k) => [k, all.filter(FILTER[k]).length]).filter(([k, n]) => n || k === 'all' || k === M.f);
   let year = null; const rows = shown.map((v) => {
     const n = qty(v.id); const head = v.y !== year ? `<h3 class="yr">${esc(v.y || t('mod.noYear'))}</h3>` : ''; year = v.y;
-    return `${head}<button type="button" class="card row it vrow ${n ? 'mine' : ''}" data-act="model-ver" data-id="${esc(v.id)}">${dot(v.cf, 'lg', v.cf2)}<span class="g"><b>${esc(v.col || t('add.colourUnknown'))}</b><span class="mu">${esc([v.ser, typeLabel(v.ty)].filter(Boolean).join(' · '))}</span>${v.tp || v.wh ? `<span class="mu deco">${esc([v.tp, v.wh].filter(Boolean).join(' · '))}</span>` : ''}</span><span class="right">${boxCode(v) ? `<span class="chip mono">${esc(boxCode(v))}</span>` : ''}${n ? `<span class="chip ok">✓ ×${n}</span>` : ''}</span></button>`;
+    return `${head}<button type="button" class="card row it vrow ${n ? 'mine' : ''}" data-act="model-ver" data-id="${esc(v.id)}">${dot(v.cf, 'lg', v.cf2)}<span class="g"><b>${esc(v.col || t('add.colourUnknown'))}</b>${versionLines(v, { year: false, twins: twinsOf(v, all) })}</span><span class="right">${boxCode(v) ? `<span class="chip mono">${esc(boxCode(v))}</span>` : ''}${n ? `<span class="chip ok">✓ ×${n}</span>` : ''}</span></button>`;
   }).join('');
   const have = all.filter(FILTER.mine).length;
   return `<h2>${esc(c?.name || '')}</h2><p class="mu">${esc([c?.brand && c.brand !== 'Other' ? c.brand : '', t('mod.have', { m: have, n: all.length })].filter(Boolean).join(' · '))}</p>
   <div class="chips wrapc">${chips.map(([k, n]) => `<button type="button" class="pl ${M.f === k ? 'on' : ''}" data-act="model-f" data-v="${k}" aria-pressed="${M.f === k}">${esc(t('mod.f.' + k))} ${n}</button>`).join('')}</div>
-  <div class="stack">${rows || `<p class="empty">${esc(t('mod.none'))}</p>`}</div>
+  ${markNote(rows)}<div class="stack">${rows || `<p class="empty">${esc(t('mod.none'))}</p>`}</div>
   ${list.length > M.n ? `<button type="button" class="btn s" data-act="model-more">${esc(t('mod.more', { n: Math.min(STEP, list.length - M.n) }))}</button>` : ''}
   <button type="button" class="btn s" data-act="sheet-close">${esc(t('close'))}</button>`;
 }

@@ -66,6 +66,11 @@ Automat (rulează în `npm test` și `npm run smoke`): chei de traducere EN/RO, 
 6. Un cod necunoscut. ✔ îți propune codul de pe cutie; la adăugarea manuală câmpul lui e opțional.
 7. Setări → „Pe cutie” / „Ambele”. ✔ codurile de pe cutii apar din nou.
 
+## 3g. Detalii la versiuni
+1. Verifică → DJF51. ✔ fiecare versiune arată numărul în serie, țara, „Decor” și „Roți”; ce lipsește din bază nu apare.
+2. Uită-te la cele două portocalii. ✔ la fiecare e marcat ce are doar ea (ex. „GTA 1300 Junior”).
+3. „Toate versiunile”. ✔ aceleași detalii, fără să se miște pagina stânga-dreapta.
+
 ## 4. Profile și PIN
 1. Profil nou → colecție separată. Comută între profile. ✔ nu se amestecă.
 2. Setează PIN, închide aplicația. ✔ cere PIN la deschidere.
